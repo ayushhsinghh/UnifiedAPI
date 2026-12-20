@@ -1,6 +1,7 @@
 """Offline History chronology, evidence, photo binding and generation regression checks."""
 import json,sys,types,unittest
 from pathlib import Path
+from learning_fixtures import with_learning
 from unittest.mock import AsyncMock,Mock
 APP=Path(__file__).resolve().parents[1]/'app';sys.path.insert(0,str(APP))
 pkg=types.ModuleType('src.facts');pkg.__path__=[str(APP/'src/facts')];sys.modules.setdefault('src.facts',pkg)
@@ -51,7 +52,7 @@ class HistoryTests(unittest.TestCase):
   self.assertEqual(set(update['$set']),{'full_response.history_lesson.photos','full_response.history_media.photo_plan_version','full_response.history_media.photo_plan_source'})
 class HistoryAsyncTests(unittest.IsolatedAsyncioTestCase):
  async def test_generation_uses_json_mode_and_prepares_history(self):
-  r=generator_module();generate=AsyncMock(return_value=types.SimpleNamespace(parsed=None,text=json.dumps(fixture())))
+  r=generator_module();generate=AsyncMock(return_value=types.SimpleNamespace(parsed=None,text=json.dumps(with_learning(fixture(), 'history'))))
   r.genai.Client.return_value.aio.models.generate_content=generate
   f=await r.generate_daily_fact('history',[]);self.assertIsNotNone(f)
   self.assertNotIn('response_schema',generate.call_args.kwargs['config']);self.assertEqual(f['history_media']['generated_limit'],3)

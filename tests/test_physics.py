@@ -5,6 +5,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from learning_fixtures import with_learning
 from unittest.mock import AsyncMock, patch
 
 APP = Path(__file__).resolve().parents[1] / 'app'
@@ -114,7 +115,7 @@ class PhysicsGenerationTests(unittest.IsolatedAsyncioTestCase):
         generator = generator_module()
         generator.PHYSICS_RESPONSE_SCHEMA = PHYSICS_RESPONSE_SCHEMA
         generator.validate_physics_content = validate_physics_content
-        valid = fixture()
+        valid = with_learning(fixture(), 'physics')
         invalid = copy.deepcopy(valid)
         invalid['physics_lesson']['worked_example']['calculations'][0]['result'] = 999
         create = AsyncMock(side_effect=[types.SimpleNamespace(parsed=invalid), types.SimpleNamespace(parsed=valid)])
@@ -122,7 +123,8 @@ class PhysicsGenerationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(generator.asyncio, 'sleep', new=AsyncMock()):
             result = await generator.generate_daily_fact('physics')
         self.assertEqual(create.call_count, 2)
-        self.assertIs(create.call_args.kwargs['config']['response_schema'], PHYSICS_RESPONSE_SCHEMA)
+        self.assertIn('learning', create.call_args.kwargs['config']['response_schema']['required'])
+        self.assertNotIn('learning', PHYSICS_RESPONSE_SCHEMA['properties'])
         self.assertTrue(result['physics_validation']['arithmetic_checked'])
         self.assertEqual(result['physics_validation']['scientific_review'], 'not_performed')
         self.assertEqual(result['visual_suggestions'], valid['visual_suggestions'])

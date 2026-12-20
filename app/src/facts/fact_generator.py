@@ -31,7 +31,10 @@ from .prompts import _build_prompt, _build_mythbuster_prompt, _build_wellness_pr
 from .physics import PHYSICS_RESPONSE_SCHEMA, build_physics_prompt, validate_physics_content
 from .biology import BIOLOGY_RESPONSE_SCHEMA, build_biology_prompt, validate_biology_content
 from .psychology import PSYCHOLOGY_RESPONSE_SCHEMA, build_psychology_prompt, validate_psychology_content
-from .learning import LEARNER_INSTRUCTIONS, normalize_learning_level
+from .learning import (
+    LEARNER_INSTRUCTIONS, PILOT_GUIDANCE, learning_error, learning_prompt,
+    learning_schema, normalize_learning_level,
+)
 from .constitution import CONSTITUTION_RESPONSE_SCHEMA, build_constitution_prompt, validate_constitution_content
 from .constitution_sources import enrich_constitution_text
 from .indian_laws import INDIAN_LAWS_RESPONSE_SCHEMA, build_indian_laws_prompt, validate_indian_laws_content
@@ -161,6 +164,10 @@ async def generate_daily_fact(
         audience=audience.replace('Teach ONE interesting fact or useful new idea','Teach ONE historical event or focused era through connected explanations').replace('3-6 minute','8-12 minute')
     if category == 'indian_politics':audience=audience.replace('3-6 minute','8-12 minute')
     prompt += '\n\n' + audience + '\n\n' + (POLITICS_IMAGE_INSTRUCTIONS if category == 'indian_politics' else HISTORY_IMAGE_INSTRUCTIONS if category == 'history' else CULTURE_IMAGE_INSTRUCTIONS if category == 'culture' else DRINKS_IMAGE_INSTRUCTIONS if category == 'drinks' else NATURE_IMAGE_INSTRUCTIONS if category == 'nature' else AGRICULTURE_IMAGE_INSTRUCTIONS if category == 'agriculture' else ECONOMICS_IMAGE_INSTRUCTIONS if category == 'economics' else TECHNOLOGY_IMAGE_INSTRUCTIONS if category == 'technology' else GEOGRAPHY_IMAGE_INSTRUCTIONS if category == 'geography' else FASHION_IMAGE_INSTRUCTIONS if category == 'fashion' else FOOD_IMAGE_INSTRUCTIONS if category == 'food' else INDIA_IMAGE_INSTRUCTIONS if category == 'india' else COUNTRY_IMAGE_INSTRUCTIONS if category == 'country' else IMAGE_INSTRUCTIONS)
+    pilot = category in PILOT_GUIDANCE
+    if pilot:
+        response_schema = learning_schema(response_schema, category)
+        prompt += learning_prompt(category, SUPPORTED_CATEGORIES)
     last_error: Optional[Exception] = None
     
     fallback_models = [cfg.GEMINI_MODEL_NAME, "gemini-3.8-flash", "gemini-3.5-flash", cfg.OPENAI_MODEL_NAME]
@@ -238,6 +245,10 @@ async def generate_daily_fact(
             if not isinstance(fact, dict):
                 validation_errors.append('response must be a nonempty JSON object')
             else:
+                if pilot:
+                    problem = learning_error(fact, category, SUPPORTED_CATEGORIES)
+                    if problem:
+                        validation_errors.append(problem)
                 if not (bool(fact.get("headline_fact"))):validation_errors.append('headline_fact')
                 if not (normalize_learning_level(fact)):validation_errors.append('learning_level')
                 if not (validate_image_plan(fact, myth=category in {'mythbusters', 'digital_myths', 'money_myths', 'environment_myths', 'science_myths', 'nutrition_myths'})):validation_errors.append('image_plan')
@@ -322,6 +333,8 @@ async def generate_daily_fact(
                 )
                 return fact
 
+            if pilot:
+                prompt += "\nCorrect these errors from the previous attempt: " + "; ".join(validation_errors)
             last_error = ValueError("Response validation failed: " + "; ".join(validation_errors))
             logger.warning("Rejected %s response on attempt %d: %s (finish_reason=%s)",
                            model_name, attempt + 1, last_error,

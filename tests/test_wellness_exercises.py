@@ -7,6 +7,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from learning_fixtures import with_learning
 from unittest.mock import patch, AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'app'))
@@ -119,6 +120,8 @@ class WellnessGenerationTests(unittest.IsolatedAsyncioTestCase):
             generator.MYTHBUSTER_RESPONSE_SCHEMA = MYTHBUSTER_RESPONSE_SCHEMA
             generator.validate_wellness_content = validate_wellness_content
             response = example(schema)
+            if category == 'digital_myths':
+                with_learning(response, category)
             response['headline_fact'] = 'A structured guide'
             response['difficulty_level'] = 'beginner'
             add_image_plan(response, myth=schema is MYTHBUSTER_RESPONSE_SCHEMA)
@@ -126,7 +129,12 @@ class WellnessGenerationTests(unittest.IsolatedAsyncioTestCase):
             generator.genai.Client.return_value.aio.models.generate_content = create
             result = await generator.generate_daily_fact(category)
             self.assertEqual(result['category'], category)
-            self.assertIs(create.call_args.kwargs['config']['response_schema'], schema)
+            sent = create.call_args.kwargs['config']['response_schema']
+            if category == 'digital_myths':
+                self.assertIn('learning', sent['required'])
+                self.assertNotIn('learning', schema['properties'])
+            else:
+                self.assertIs(sent, schema)
 
     async def test_missing_practical_fields_trigger_provider_retry(self):
         from test_fact_evidence_lifecycle import generator_module

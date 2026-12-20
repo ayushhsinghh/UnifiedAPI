@@ -195,6 +195,23 @@ def _build_mythbuster_prompt(blocklist: List[str], category: str = "mythbusters"
 
     cliches = ", ".join(f'"{c}"' for c in CLICHED_FACTS)
 
+    if category == "digital_myths":
+        return f"""CATEGORY: digital_myths
+Choose one widely repeated digital claim from {hints}. Evaluate the claim fairly; do not assume it is false.
+{blocklist_instruction}
+Avoid these clichés: {cliches}. Variation seed: {random_seed}.
+Use the supplied schema. Write a neutral topic and headline_fact and state the claim in myth_statement.
+Investigate the strongest available evidence for and against it. In debunk_evidence give real,
+attributable findings, including supporting evidence where appropriate. Never fabricate a study,
+quote or date. Use empty optional lists or strings when reliable details are unavailable.
+Explain the mechanism, where the claim holds, where it fails and what the reader can check.
+Use TRUE for an accurate claim, PARTIALLY_TRUE for a conditional or misleading claim,
+BUSTED for a false claim, PLAUSIBLE for insufficient evidence. Match confidence to the evidence.
+Use technology as myth_sub_category. Give a realistic everyday example, practical limitations,
+learning_takeaways and a concise share_text. Address an adjacent claim in how_to_explain.
+{build_visual_instructions(mythbuster=True)}
+""" + _EVIDENCE_INSTRUCTIONS
+
     prompt = (
         "You are a world-class science communicator and investigative journalist "
         "specializing in debunking widely held misconceptions. "

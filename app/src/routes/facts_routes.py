@@ -768,7 +768,8 @@ async def get_fact_job_status(job_id: str) -> dict:
 async def get_facts_history(
     category: Optional[str] = Query(None, description="Filter by category"),
     limit: int = Query(20, ge=1, le=100, description="Number of facts to return"),
-    skip: int = Query(0, ge=0, description="Number of facts to skip (pagination)")
+    skip: int = Query(0, ge=0, description="Number of facts to skip (pagination)"),
+    q: Optional[str] = Query(None, max_length=100, description="Search topic, headline, tags and main idea")
 ) -> dict:
     """
     Retrieve a list of all previously generated facts, sorted by newest first.
@@ -778,7 +779,7 @@ async def get_facts_history(
         # Validate using our existing helper to ensure format is safe
         category = validate_category(category)
         
-    facts = get_facts_list(category=category, limit=limit, skip=skip)
+    facts = get_facts_list(category=category, limit=limit, skip=skip, search=q)
     
     return {
         "success": True,

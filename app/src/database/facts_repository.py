@@ -6,6 +6,7 @@ Handles deduplication, storage, and retrieval of generated facts.
 
 import hashlib
 import logging
+import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -115,7 +116,7 @@ def get_random_cached_fact(category: str, include_metadata: bool = False) -> Opt
 
 
 def get_facts_list(
-    category: Optional[str] = None, limit: int = 20, skip: int = 0
+    category: Optional[str] = None, limit: int = 20, skip: int = 0, search: Optional[str] = None
 ) -> List[dict]:
     """
     Retrieve a paginated list of previously generated facts.
@@ -125,6 +126,12 @@ def get_facts_list(
     query = {}
     if category:
         query["category"] = category
+    if search and search.strip():
+        pattern = re.escape(search.strip())
+        query["$or"] = [
+            {f"full_response.{field}": {"$regex": pattern, "$options": "i"}}
+            for field in ("topic", "headline_fact", "tags", "learning.main_idea")
+        ]
 
     cursor = (
         db[cfg.DAILY_FACTS_COLLECTION]

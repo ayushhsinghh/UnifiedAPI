@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from learning_fixtures import with_learning
 from unittest.mock import AsyncMock
 APP=Path(__file__).resolve().parents[1]/'app';sys.path.insert(0,str(APP))
 package=types.ModuleType('src.facts');package.__path__=[str(APP/'src/facts')];sys.modules.setdefault('src.facts',package)
@@ -89,7 +90,7 @@ class EconomicsAsyncTests(unittest.IsolatedAsyncioTestCase):
         bound=next(c.kwargs['credit'] for c in credits if c.args[1]=='economics_photo_0')
         self.assertEqual(bound['section_id'],'overview');self.assertEqual(bound['photo_id'],'market')
     async def test_generator_uses_dedicated_global_prompt(self):
-        r=generator_module();r.genai.Client.return_value.aio.models.generate_content=AsyncMock(return_value=types.SimpleNamespace(parsed=fixture()))
+        r=generator_module();r.genai.Client.return_value.aio.models.generate_content=AsyncMock(return_value=types.SimpleNamespace(parsed=with_learning(fixture(), 'economics')))
         result=await r.generate_daily_fact('economics',[])
         self.assertIsNotNone(result);self.assertEqual(result['economics_media']['generated_limit'],2)
         prompt=r.genai.Client.return_value.aio.models.generate_content.call_args.kwargs['contents']
