@@ -32,7 +32,9 @@ def country_photo_entries(profile,extended=True):
     for kind,field in GROUPS if extended else GROUPS[:3]:
         items=profile.get('geography',{}).get(field,[]) if kind=='cities' else profile.get(field,[])
         if kind == 'food':
-            items = profile.get('guide', {}).get('society', {}).get('food', [])
+            items = [item for item in profile.get('context', []) if item.get('topic') == 'food']
+            if not items:
+                items = profile.get('guide', {}).get('society', {}).get('food', [])
         for index,item in enumerate(items[:6]):
             title,queries=subject_queries(item,kind)
             country=profile.get('identity',{}).get('name','').casefold()

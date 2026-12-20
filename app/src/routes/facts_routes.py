@@ -118,7 +118,7 @@ async def list_categories(request: Request) -> dict:
 
 
 async def process_fact_generation_task(
-    job_id: str, category: str, blocklist: list, country_code=None, focus=None
+    job_id: str, category: str, blocklist: list, country_code=None
 ) -> None:
     """Background task to generate a fact and update job state."""
     logger.info("Starting fact generation task for job %s", job_id)
@@ -132,8 +132,6 @@ async def process_fact_generation_task(
             from src.database.facts_repository import country_profile
             cached = country_profile(country_code)
             options['country_code'] = country_code
-        if focus:
-            options['focus'] = focus
         if cached:
             fact = dict(cached['full_response'])
             generation_metadata = cached.get('generation_metadata') or {}
@@ -149,7 +147,7 @@ async def process_fact_generation_task(
         try:
             if country_code:
                 cached = country_profile(country_code)
-            elif not focus:
+            else:
                 cached = get_random_cached_fact(category, include_metadata=True)
             if not cached or not cached.get("full_response"):
                 update_fact_job(job_id, "failed", error="Generation failed and no cached facts available.")
@@ -749,7 +747,6 @@ async def generate_fact_job(
     """
     category = validate_category(category)
 
-    focus = None
     if category == 'country':
         from src.facts.country import REGISTRY
         from src.database.facts_repository import country_index
@@ -762,14 +759,9 @@ async def generate_fact_job(
             country_code = secrets.choice(sorted(unused or REGISTRY))
     elif country_code:
         raise HTTPException(status_code=422, detail='Country selection requires the country category')
+    # Reject stale clients explicitly so they never generate a random lesson instead.
     if related_from is not None or link_index is not None:
-        if not related_from or link_index is None or category == 'country':
-            raise HTTPException(status_code=422, detail='Invalid related lesson')
-        profile = _country_photo_document(related_from)['full_response']['country_profile']
-        links = profile.get('guide', {}).get('learning', {}).get('links', [])
-        if link_index >= len(links) or links[link_index]['category'] != category:
-            raise HTTPException(status_code=422, detail='Unknown lesson connection')
-        focus = {**links[link_index], 'country': profile['identity']['name']}
+        raise HTTPException(status_code=422, detail='Country lesson links have been retired.')
 
     # Fetch dedup blocklist (category-scoped)
     try:
@@ -783,7 +775,7 @@ async def generate_fact_job(
     create_fact_job(job_id, category)
 
     # Queue background task
-    background_tasks.add_task(process_fact_generation_task, job_id, category, blocklist, country_code, focus)
+    background_tasks.add_task(process_fact_generation_task, job_id, category, blocklist, country_code)
 
     return {
         "success": True,

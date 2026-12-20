@@ -75,7 +75,7 @@ def country_index():
 def country_profile(code):
     return get_db()[cfg.DAILY_FACTS_COLLECTION].find_one(
         {'category': 'country', 'full_response.country_profile.identity.iso2': code,
-         'full_response.country_profile.guide.version': 1}, {'_id': 0}, sort=[('created_at', -1)])
+         'full_response.country_profile.guide.version': {'$in': [1, 2]}}, {'_id': 0}, sort=[('created_at', -1)])
 
 
 def store_fact(fact_response: dict, category: str, generation_metadata: Optional[dict] = None) -> Optional[str]:
@@ -87,7 +87,7 @@ def store_fact(fact_response: dict, category: str, generation_metadata: Optional
     headline = fact_response.get("headline_fact", "")
     topic = fact_response.get("topic", "")
     profile = fact_response.get('country_profile') or {}
-    if category == 'country' and profile.get('guide', {}).get('version') == 1:
+    if category == 'country' and profile.get('guide', {}).get('version') in (1, 2):
         # The existing unique content_hash index serializes competing inserts.
         headline = 'country/guide/1/' + profile['identity']['iso2']
     content_hash = _compute_content_hash(headline)

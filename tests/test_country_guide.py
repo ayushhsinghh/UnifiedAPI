@@ -1,5 +1,4 @@
 """Country guide integration with offline article, provider and dataset fixtures."""
-import json
 import sys
 import types
 import unittest
@@ -11,67 +10,37 @@ from src.facts import country_guide, country_data
 from src.facts.country_media_plan import country_photo_entries
 
 
-def example(schema):
-    if schema['type'] == 'OBJECT':
-        return {key: ['s1'] if key == 'source_ids' else example(child)
-                for key, child in schema['properties'].items()}
-    if schema['type'] == 'ARRAY':
-        return [example(schema['items']) for _ in range(schema.get('minItems', 1))]
-    return schema.get('enum', ['Example'])[0]
-
-
-def chapters():
-    values = {key: example(schema) for key, schema in country_guide.GROUPS.items()}
-    for index, season in enumerate(values['land']['seasons']):
-        season['months'] = ','.join(str(month + index * 6) for month in range(1, 7))
-    for row, layer in zip(values['land']['locations'], country_guide.LAYERS):
-        row.update(name=layer, layer=layer)
-    for index, item in enumerate(values['society']['food']):
-        item['name'] = f'Dish {index}'
-    for check, kind in zip(values['learning']['checks'], country_guide.CHECKS):
-        check.update(question=kind + '?', kind=kind, distractors=['First', 'Second'])
-    for link, category in zip(values['learning']['links'], ['food', 'economics', 'geography', 'history']):
-        link.update(category=category, topic=category.title()+' in Japan')
-    return values
-
-
 class CountryGuideTests(unittest.IsolatedAsyncioTestCase):
-    def test_invalid_months_sources_and_choices(self):
-        groups = chapters()
-        for key, group in groups.items():
-            self.assertTrue(country_guide.valid_group(key, group, {'s1'}))
-        groups['land']['seasons'][0]['months'] = '1,1'
-        groups['society']['economy']['source_ids'] = ['missing']
-        groups['learning']['checks'][0]['distractors'] = ['x', 'X']
-        for key, group in groups.items():
-            self.assertFalse(country_guide.valid_group(key, group, {'s1'}))
+    def test_country_schema_excludes_quizzes_and_checks_context_sources(self):
+        schema = COUNTRY_RESPONSE_SCHEMA['properties']['country_profile']['properties']
+        self.assertTrue({'knowledge_checks', 'curiosity_questions'}.isdisjoint(schema))
+        article = fixture()
+        article['country_profile']['context'] = [
+            dict(topic='culture', title='Example', explanation='Text', source_ids=['missing'])]
+        self.assertFalse(validate_country_content(article))
 
-    async def test_generation_pins_identity_retries_chapter_and_uses_dated_population(self):
+    async def test_single_generation_pins_identity_and_uses_dated_population(self):
         g = generator_module()
         g.COUNTRY_RESPONSE_SCHEMA = COUNTRY_RESPONSE_SCHEMA
         g.validate_country_content = validate_country_content
         g.enrich_country_identity = enrich_country_identity
-        chapters_data = chapters()
+        article = fixture()
+        article['country_profile']['context'] = [
+            dict(topic='food', title='Soba', explanation='Noodles', source_ids=['s1'])]
         data = {'indicators': {'population': [{'year': 2023, 'value': 100}]}, 'retrieved': '2025-01-01'}
-        main = types.SimpleNamespace(parsed=fixture())
-        calls = AsyncMock(side_effect=[main, types.SimpleNamespace(text='{}'),
-                                       types.SimpleNamespace(text=json.dumps(chapters_data['society'])),
-                                       types.SimpleNamespace(text=json.dumps(chapters_data['learning']))])
+        calls = AsyncMock(return_value=types.SimpleNamespace(parsed=article))
         g.genai.Client.return_value.aio.models.generate_content = calls
-        fallback = g.openai.AsyncOpenAI.return_value.chat.completions.create = AsyncMock()
-        fallback.return_value.choices = [Mock(message=Mock(content=json.dumps(chapters_data['land'])))]
         with patch.dict(sys.modules, {'fact_test.country_guide': country_guide}), \
                 patch.object(country_guide, 'country_data', AsyncMock(return_value=data)), \
                 patch.object(country_guide, 'map_points', AsyncMock(return_value=[])), \
                 patch.object(g.asyncio, 'sleep', AsyncMock()):
             result = await g.generate_daily_fact('country', country_code='JP')
         self.assertIn('Generate only Japan (JP)', calls.call_args_list[0].kwargs['contents'])
-        self.assertEqual(calls.await_count, 4)
-        fallback.assert_awaited_once()
+        calls.assert_awaited_once()
         profile = result['country_profile']
         self.assertEqual(profile['essentials']['population']['value'], 100)
-        self.assertEqual(profile['guide']['version'], 1)
-        self.assertEqual(len([e for e in country_photo_entries(profile) if e['kind']=='food']), 3)
+        self.assertEqual(profile['guide']['version'], 2)
+        self.assertEqual(len([e for e in country_photo_entries(profile) if e['kind']=='food']), 1)
 
     async def test_wrong_country_never_replaces_a_failed_request(self):
         routes = routes_module()
@@ -106,5 +75,6 @@ class CountryGuideTests(unittest.IsolatedAsyncioTestCase):
         article = fixture()
         article['country_profile']['guide'] = {'version':1}
         key = repo.store_fact(article,'country')
+        article['country_profile']['guide']['version'] = 2
         article['headline_fact'] = 'Different wording'
         self.assertEqual(repo.store_fact(article,'country'),key)

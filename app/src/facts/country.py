@@ -37,9 +37,13 @@ PROFILE_SCHEMA = _object({
         'details': _strings(), 'example': _TEXT, 'photo_subject': _TEXT, 'photo_queries': _strings()})),
     'surprising_facts': _items(SHORT_STORY),
     'common_misunderstandings': _items(sourced({'misunderstanding': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT})),
-    'takeaways': _strings(), 'curiosity_questions': _strings(), 'related_topics': _strings(),
+    'takeaways': _strings(), 'related_topics': _strings(),
 })
+# Optional for older articles. Only request short, independently sourced additions.
+PROFILE_SCHEMA['properties']['context'] = _items(sourced({
+    'topic': {'type': 'STRING', 'enum': ['government', 'culture', 'food', 'challenges']},
+    'title': _TEXT, 'explanation': _TEXT,
+}))
 COUNTRY_RESPONSE_SCHEMA = deepcopy(PHYSICS_RESPONSE_SCHEMA)
 del COUNTRY_RESPONSE_SCHEMA['properties']['physics_lesson']
 COUNTRY_RESPONSE_SCHEMA['required'].remove('physics_lesson')
@@ -95,8 +99,11 @@ def validate_country_content(fact):
         if stat['value'] is None and stat['year'] is not None: return False
         ranges = {'everyday_life':(2,5),'history_milestones':(3,6),'global_contributions':(2,5),
             'products_and_industries':(2,5),'notable_places':(3,5),'notable_people':(3,5),
-            'surprising_facts':(2,4),'common_misunderstandings':(1,3),'knowledge_checks':(1,3),
-            'takeaways':(3,5),'curiosity_questions':(2,4),'related_topics':(1,6)}
+            'surprising_facts':(2,4),'common_misunderstandings':(1,3),
+            'takeaways':(3,5),'related_topics':(1,6)}
+        context = p.get('context', [])
+        if len(context) > 8 or len({row['title'].casefold() for row in context}) != len(context):
+            return False
         if any(not low <= len(p[key]) <= high for key, (low, high) in ranges.items()): return False
         if not 1 <= len(p['geography']['major_cities']) <= 6 or not 1 <= len(p['introduction']['learning_goals']) <= 4: return False
         if len(p['essentials']['spoken_languages']) > 8: return False
@@ -112,6 +119,9 @@ def validate_country_content(fact):
 
 def enrich_country_identity(fact):
     p = fact['country_profile']; code = p['identity']['iso2']; entry = REGISTRY[code]
+    p.pop('guide', None)
+    # Empty arrays allow older readers to open the article during rollout.
+    p.update(knowledge_checks=[], curiosity_questions=[])
     p['identity'] = {'iso2': code, **deepcopy(entry)}
     p['identity']['flag_url'] = f'https://flagcdn.com/w320/{code.lower()}.png'
     p['identity']['neighbour_names'] = [v['name'] for v in REGISTRY.values() if v['iso3'] in entry['neighbours']]
@@ -170,7 +180,11 @@ Avoid previous topics: {', '.join(blocklist) or 'None'}. Match identity.iso2 and
 This category is an exception to the single-fact length rule: teach a whole country through connected,
 easy-to-medium explanations. A larger 8-15 minute read is allowed. Never become an advanced textbook.
 Flow: introduction, geography, essentials, everyday life, short history, contributions and products,
-3-5 places, 3-5 notable people from varied fields, surprising facts, misunderstandings, checks and curiosity.
+3-5 places, 3-5 notable people from varied fields, surprising facts, misunderstandings and concise takeaways.
+Do not write quizzes, predictions, questions or answers. In context, add up to two sourced examples
+each for government, culture, a named local dish and present challenges. Use an empty list if needed.
+Omit unsupported examples. Never discuss the supplied profile, missing sources or instructions.
+Put source IDs only in structured citation fields, never in prose.
 Explain why each entry matters. Include natural/everyday places, food and regional differences.
 Do not reduce a culture to stereotypes, tourist rankings or claims that everyone behaves alike.
 Separate products, exports, industries and brands; origin, headquarters and manufacture are different.

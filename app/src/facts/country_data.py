@@ -173,10 +173,8 @@ async def country_data(code, research=False):
     return {'retrieved': day, **cache, **result}
 
 
-async def map_points(code, profile, guide, data):
+async def map_points(code, profile, data):
     names = [city['name'] for city in profile['geography']['major_cities']]
-    names += [place['name'] for place in profile['notable_places']]
-    names += [point['name'] for point in guide['land']['locations']]
     capital = data.get('capital')
     async with client() as session:
         pending = {name: locate(session, code, name) for name in dict.fromkeys(names)
