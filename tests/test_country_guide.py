@@ -27,6 +27,9 @@ class CountryGuideTests(unittest.IsolatedAsyncioTestCase):
         article = fixture()
         article['country_profile']['context'] = [
             dict(topic='food', title='Soba', explanation='Noodles', source_ids=['s1'])]
+        for topic in ('tourism', 'practical', 'culture', 'relations'):
+            article['country_profile']['context'].append(
+                dict(topic=topic, title=topic.title(), explanation='Detail', source_ids=['s1']))
         data = {'indicators': {'population': [{'year': 2023, 'value': 100}]}, 'retrieved': '2025-01-01'}
         calls = AsyncMock(return_value=types.SimpleNamespace(parsed=article))
         g.genai.Client.return_value.aio.models.generate_content = calls

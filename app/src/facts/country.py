@@ -15,7 +15,7 @@ COMMONS_KEYS = PHOTO_KEYS[4:]
 PLACEMENTS = ('overview', 'geography', 'everyday', 'contributions', 'places', 'people', 'curiosity')
 SHORT_STORY = sourced({'title': _TEXT, 'explanation': _TEXT, 'why_it_matters': _TEXT})
 STORY = sourced({'title': _TEXT, 'explanation': _TEXT, 'why_it_matters': _TEXT,
-    'details': _strings(), 'example': _TEXT, 'photo_subject': _TEXT, 'photo_queries': _strings()})
+    'details': _strings(), 'photo_subject': _TEXT, 'photo_queries': _strings()})
 CULTURE_STORY = deepcopy(STORY)
 # New generations name a concrete visual subject and alternative search terms.
 CULTURE_STORY['properties']['photo_subject'] = _TEXT
@@ -32,18 +32,20 @@ PROFILE_SCHEMA = _object({
     'history_milestones': _items(sourced({'date_label': _TEXT, 'event': _TEXT, 'significance': _TEXT})),
     'global_contributions': _items(STORY), 'products_and_industries': _items(STORY),
     'notable_places': _items(sourced({'name': _TEXT, 'kind': {'type': 'STRING', 'enum': ['natural', 'cultural', 'city', 'everyday', 'other']}, 'location': _TEXT, 'explanation': _TEXT, 'why_it_matters': _TEXT,
-        'details': _strings(), 'example': _TEXT, 'photo_subject': _TEXT, 'photo_queries': _strings()})),
+        'details': _strings(), 'photo_subject': _TEXT, 'photo_queries': _strings()})),
     'notable_people': _items(sourced({'name': _TEXT, 'field': _TEXT, 'connection': _TEXT, 'contribution': _TEXT, 'context': _TEXT,
-        'details': _strings(), 'example': _TEXT, 'photo_subject': _TEXT, 'photo_queries': _strings()})),
+        'details': _strings(), 'photo_subject': _TEXT, 'photo_queries': _strings()})),
     'surprising_facts': _items(SHORT_STORY),
     'common_misunderstandings': _items(sourced({'misunderstanding': _TEXT, 'explanation': _TEXT})),
     'takeaways': _strings(), 'related_topics': _strings(),
 })
 # Optional for older articles. Only request short, independently sourced additions.
 PROFILE_SCHEMA['properties']['context'] = _items(sourced({
-    'topic': {'type': 'STRING', 'enum': ['government', 'culture', 'food', 'challenges']},
+    'topic': {'type': 'STRING', 'enum': ['government', 'culture', 'food', 'tourism', 'practical', 'relations', 'challenges']},
     'title': _TEXT, 'explanation': _TEXT,
 }))
+PROFILE_SCHEMA['properties']['context']['items']['properties'].update(
+    photo_subject=_TEXT, photo_queries=_strings())
 COUNTRY_RESPONSE_SCHEMA = deepcopy(PHYSICS_RESPONSE_SCHEMA)
 del COUNTRY_RESPONSE_SCHEMA['properties']['physics_lesson']
 COUNTRY_RESPONSE_SCHEMA['required'].remove('physics_lesson')
@@ -102,7 +104,9 @@ def validate_country_content(fact):
             'surprising_facts':(2,4),'common_misunderstandings':(1,3),
             'takeaways':(3,5),'related_topics':(1,6)}
         context = p.get('context', [])
-        if len(context) > 8 or len({row['title'].casefold() for row in context}) != len(context):
+        if any(len(item.get('photo_queries', [])) > 3 for item in context):
+            return False
+        if len(context) > 16 or len({row['title'].strip().casefold() for row in context}) != len(context):
             return False
         if any(not low <= len(p[key]) <= high for key, (low, high) in ranges.items()): return False
         if not 1 <= len(p['geography']['major_cities']) <= 6 or not 1 <= len(p['introduction']['learning_goals']) <= 4: return False
@@ -110,7 +114,10 @@ def validate_country_content(fact):
         if len({x['name'].casefold() for x in p['notable_people']}) != len(p['notable_people']): return False
         for field in ('everyday_life','global_contributions','products_and_industries','notable_places','notable_people'):
             for item in p[field]:
-                if not 2 <= len(item['details']) <= 4 or not 1 <= len(item['photo_queries']) <= 3: return False
+                if len(item['details']) > 4 or not 1 <= len(item['photo_queries']) <= 3: return False
+        places = p['notable_places']
+        if len({place['name'].strip().casefold() for place in places}) != len(places):
+            return False
         if not any(x['kind'] in ('natural', 'everyday') for x in p['notable_places']): return False
         return valid(p)
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -162,6 +169,9 @@ Do not generate extra images when a Commons search fails. Cover/overview generat
 are separate from Commons lookup. Retain real licence metadata for all photographs.
 The server independently searches twelve distinct Unsplash scene themes for the country carousel.
 People and notable places receive exact-subject Commons searches beside their own entries.
+For food, culture and tourism context entries, supply photo_subject and 1-3 photo_queries.
+Name the exact dish, drink, celebration, craft, route or activity described. Use short local names
+and aliases. Never use a generic country scene for a specific subject.
 For each everyday_life entry, include photo_subject: a short identifiable local dish, festival,
 craft or cultural practice actually explained by that entry. Use its proper name, not a generic
 stock-photo description or a long headline. Never invent a subject merely to obtain an image.
@@ -179,18 +189,35 @@ schema_version 2.0, article_type country_profile. Choose ONE country from {choic
 Avoid previous topics: {', '.join(blocklist) or 'None'}. Match identity.iso2 and identity.name exactly.
 This category is an exception to the single-fact length rule: teach a whole country through connected,
 easy-to-medium explanations. A larger 8-15 minute read is allowed. Never become an advanced textbook.
-Flow: introduction, geography, essentials, everyday life, short history, contributions and products,
-3-5 places, 3-5 notable people from varied fields, surprising facts, misunderstandings and concise takeaways.
-Do not write quizzes, predictions, questions or answers. In context, add up to two sourced examples
-each for government, culture, a named local dish and present challenges. Use an empty list if needed.
-Omit unsupported examples. Never discuss the supplied profile, missing sources or instructions.
+Lead with what distinguishes this country. Connect a landscape, a local experience and a historical
+or international connection. Write a portrait for a reader planning a first visit.
+For notable_places choose 3-5 distinct named places. Start with a famous landmark, include a natural
+or everyday place and a less familiar destination where possible. Give the town or region, what
+a visitor would notice and the story behind it. Never imply public access to restricted sites.
+Fill context with up to 16 short, sourced entries. Each has a specific title and 2-3 connected sentences.
+Prioritize these topics when supported:
+- tourism: two distinctive local experiences. Name the location, what people do and why it happens
+  there. Explain seasonal conditions when relevant. Avoid repeating the landmark descriptions.
+- food: three named local dishes or drinks. Use the local name as title. Describe preparation,
+  taste or texture and where or when people enjoy it. Include regional differences.
+- culture: two specific living traditions, arts or celebrations. Identify the community, origins,
+  meaning and how participation varies today. Avoid treating a group as a tourist attraction.
+- practical: two things worth knowing, such as a local custom, transit habit, language or geography
+  that changes how visitors get around. Explain the reason. Avoid prices, entry rules and schedules.
+- relations: two or three ties with named countries. Include a neighbour or regional partner and a
+  wider connection. Explain a shared event, exchange, migration or cooperation and its effect on
+  both sides. Date historical disputes and describe competing views neutrally. Avoid generic rankings.
+- government and challenges: one focused explanation each where useful.
+Use official heritage, tourism and cultural institutions, museums and foreign ministry sources.
+Omit unsupported topics. Never discuss the supplied profile, missing sources or instructions.
+Do not write quizzes, predictions, questions or answers.
 Put source IDs only in structured citation fields, never in prose.
 Explain why each entry matters. Include natural/everyday places, food and regional differences.
 Do not reduce a culture to stereotypes, tourist rankings or claims that everyone behaves alike.
 Separate products, exports, industries and brands; origin, headquarters and manufacture are different.
 Explain each person's connection to the country without assuming birthplace equals nationality.
 Shape the learning sequence for a curious beginner: one short introduction, essentials and location,
-then everyday life, history, contributions, places and people, followed by a clear recap.
+then places, food, culture, daily life, history, international ties, industries and people, followed by a recap.
 headline_fact is one interesting hook. summary gives a different, broad introduction to the country
 in 2-3 plain sentences; do not repeat the hook. central_idea is one short sentence to remember at
 the end, not a second copy of the summary. learning_goals use simple, concrete language.
@@ -213,15 +240,14 @@ Every explanatory entry carries resolving source_ids; prefer national statistics
 institutions and reliable museums/history references. Do not invent sources or exact quotations.
 Keep common summary/core_mechanics/learning_takeaways for older readers. No source lists inside prose.
 Flag description and symbolism need sources; say evidence is limited instead of inventing meanings.
-COMPLETE TOPIC EXPLANATIONS: everyday_life, global_contributions, products_and_industries,
-notable_places and notable_people each need 2-4 useful details and a concrete example, not filler.
-For each topic, explain what it is, how it works or developed, and why it matters. Use 40-90 plain
-words for its main explanation, split into short paragraphs when useful, plus concise details and
-a 20-40 word example. People need a clear contribution and context; places need what the reader
-would actually see and why it matters. History significance must connect cause and consequence.
-Do not substitute long lists, repeated praise or generic claims for an explanation. Keep all text
-simple enough for a curious beginner. Explain necessary terms immediately. Source the details and
-examples with the entry's source_ids; omit unsupported details instead of inventing them.
+Vary the explanation to suit the subject. Describe a daily routine through a specific setting.
+Trace how a local resource becomes a product. For 3-5 notable people in different fields, name
+a work or achievement and explain its impact. Connect each historical event to a consequence.
+Use a short comparison or an observation within the paragraph only when it clarifies the point.
+Avoid recurring labels, separate examples and repeated explanations. Keep details empty unless
+there are additional sourced facts worth including. Use 0-3 concise details per item.
+Use surprising_facts for 2-4 unexpected features that go beyond the main chapters.
+Include 1-3 common misunderstandings and 3-5 short takeaways.
 For each core entry, photo_subject names a concrete depicted subject and photo_queries contains
 1-3 concise Commons searches using proper/local names and useful aliases. Gallo Pinto is a useful
 subject; 'Gallo Pinto and Daily Cuisine' is a headline, not a search. For an abstract concept choose

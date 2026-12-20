@@ -131,7 +131,8 @@ async def background(client, name):
         data = await read(client, 'https://en.wikipedia.org/api/rest_v1/page/summary/' + page)
         if data.get('type') == 'standard' and data.get('extract'):
             return {'url': 'https://en.wikipedia.org/wiki/' + page, 'text': data['extract'][:1300]}
-    pages = await asyncio.gather(*(summary(title) for title in (name, 'History of ' + name, 'Culture of ' + name)))
+    topics = ('', 'History of ', 'Culture of ', 'Tourism in ', 'Cuisine of ', 'Foreign relations of ')
+    pages = await asyncio.gather(*(summary(prefix + name) for prefix in topics))
     return [item for item in pages if item]
 
 

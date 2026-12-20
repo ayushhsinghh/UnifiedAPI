@@ -131,6 +131,8 @@ def _lookup_subject(country, subject, kind, deadline=None):
         return []
     portrait = ' portrait' if kind=='people' else ''
     searches = [f'intitle:"{clean}"{portrait} {country}', f'"{clean}"{portrait} {country}', f'intitle:"{clean}"{portrait}']
+    if kind == 'people':
+        searches.append(f'intitle:"{clean}"')
     for query in dict.fromkeys(searches):
         if time.monotonic()>deadline:break
         try:
@@ -153,7 +155,7 @@ def _lookup_subject(country, subject, kind, deadline=None):
                         evidence=title+' '+desc
                         if ' '+normalized(subject)+' ' not in ' '+evidence+' ': continue
                         country_match=' '+normalized(country)+' ' in ' '+evidence+' '
-                        if kind in ('places','cities','culture','contributions') and not country_match: continue
+                        if kind in ('places','cities','culture','contributions','tourism','traditions') and not country_match: continue
                         if kind=='people' and re.search(r'\b(statue|bust|grave|tomb|monument|signature)\b',evidence): continue
                         title_match=' '+normalized(subject)+' ' in ' '+title+' '
                         if not title_match and desc.find(normalized(subject))>160:continue
@@ -192,8 +194,24 @@ def _lookup_subject_queries(country,subject,kind,queries):
             return photos
     return []
 
-async def find_subject_photo(country, subject, kind, queries=None):
-    return await asyncio.to_thread(_lookup_subject_queries,country,subject,kind,queries)
+def matches_country_subject(photo, subject):
+    term = normalized(subject)
+    fields = [photo.get('description'), photo.get('alt_description'), *photo.get('tags', [])]
+    return bool(term) and any(f' {term} ' in f' {normalized(value)} '
+                              for value in fields if isinstance(value, str))
+
+
+async def find_subject_photo(country, subject, kind, queries=None, *, allow_stock=False):
+    matches = await asyncio.to_thread(_lookup_subject_queries, country, subject, kind, queries)
+    if matches or not allow_stock or kind not in {'places', 'cities', 'culture', 'tourism', 'traditions', 'food'}:
+        return matches
+    from .stock_photos import search
+
+    # Providers check country metadata. Require a separate subject match in the photo itself.
+    photos = await search(country, subject, match=lambda photo: matches_country_subject(photo, subject))
+    return [dict(photo, subject=subject, subject_kind=kind, image_caption=subject,
+                 country_context=True, selection_mode='subject_match') for photo in photos]
+
 
 def _ranking_candidates(query):
     """Licensed Commons summaries for text ranking, without country-title restrictions."""

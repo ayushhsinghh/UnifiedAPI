@@ -54,7 +54,7 @@ from src.facts.fact_generator import (
 from src.facts.lifecycle import expected_image_keys, fact_image_keys, image_generation_state
 from src.facts.visual_prompts import IMAGE_SECTION_BRIEFS, build_section_image_context
 from src.facts.country_photos import find_country_photos, find_subject_photo, country_scene_queries, country_scene_plan
-from src.facts.country_media_plan import country_photo_entries
+from src.facts.country_media_plan import ENRICHMENT_VERSION, country_photo_entries
 from src.facts.unsplash_photos import track_selection
 from src.facts.photo_ranking import select_india_photos,select_country_photos,select_food_photos,select_fashion_photos,select_geography_photos,select_technology_photos,select_economics_photos,select_agriculture_photos,select_nature_photos,select_drinks_photos,select_culture_photos,select_history_photos,select_politics_photos,PhotoRankingUnavailable
 from src.facts.image_generator import generate_and_save_image
@@ -360,12 +360,22 @@ async def _background_image_task(visual_suggestions: dict, content_hash: str, ex
         if key in existing_images and (not photos_only or prior):return
         try:
             async with subject_semaphore:
-                matches=await asyncio.wait_for(find_subject_photo(country['identity']['name'],subject,kind,queries=queries),timeout=25)
-            own_sources={p.get('source_url') for p in (article or {}).get('country_photo_galleries',{}).get(key,[]) if isinstance(p,dict)}
-            photo=next((p for p in matches if p['source_url'] not in claimed_sources or p['source_url'] in own_sources),None)
-            if photo:
-                photo={**photo,'entry_title':title,'photo_search_version':2}
-                claimed_sources.add(photo['source_url']);images[key]=photo['url']
+                matches = await asyncio.wait_for(find_subject_photo(
+                    country['identity']['name'], subject, kind, queries=queries, allow_stock=True
+                ), timeout=40)
+                photo = None
+                for candidate in matches:
+                    source = candidate['source_url']
+                    if source in claimed_sources:
+                        continue
+                    claimed_sources.add(source)
+                    if not await _prepare_selected_photo(candidate):
+                        claimed_sources.discard(source)
+                        continue
+                    photo = {k: v for k, v in candidate.items() if k != 'download_location'}
+                    photo.update(entry_title=title, photo_search_version=2)
+                    images[key] = photo['url']
+                    break
             set_fact_image_state(content_hash,key,'ready' if photo else 'failed',photo['url'] if photo else None,
                 credit=photo,gallery=[photo] if photo else [])
         except Exception:
@@ -647,7 +657,10 @@ async def _background_image_task(visual_suggestions: dict, content_hash: str, ex
                 if key not in images:set_fact_image_state(content_hash,key,'failed',gallery=[])
             report({'status':'insufficient','mode':'text_ranking','selected_count':0,'minimum':10})
 
-    if ranked_country:tasks.append(process_ranked_country())
+    if ranked_country:
+        if not (photos_only and article.get('photo_selection', {}).get('status') == 'completed'
+                and any(photo.get('country_carousel') or photo.get('scene_query') for photo in previous_photos)):
+            tasks.append(process_ranked_country())
     else:tasks.extend(process_scene(key,query) for key,query in expanded_scenes.items())
     if contextual:
         for item in country_photo_entries(country,extended=extended):
@@ -665,7 +678,7 @@ def _country_photo_payload(document):
     fact=document.get('full_response',{})
     state=document.get('country_photo_enrichment') or {}
     status=state.get('status','not_started')
-    if state.get('version',0)<4:status='not_started'
+    if status != 'processing' and state.get('version', 0) < ENRICHMENT_VERSION:status='not_started'
     if status=='processing' and state.get('started_at'):
         from datetime import datetime,timezone
         started=state['started_at']
@@ -673,7 +686,7 @@ def _country_photo_payload(document):
         if (datetime.now(timezone.utc)-started).total_seconds()>900:status='failed'
     if not state and fact.get('country_media',{}).get('photo_layout')=='contextual_v2' and image_generation_state(document,cfg.FACT_IMAGE_TIMEOUT_SECONDS)['status']=='processing':
         status='processing'
-    return {'status':status,'country_photo_enrichment':{'version':state.get('version',4),'status':status},
+    return {'status':status,'country_photo_enrichment':{'version':state.get('version',ENRICHMENT_VERSION),'status':status},
         'photo_selection':document.get('photo_selection') or {},'country_media':fact.get('country_media') or {},
         'images':document.get('images') or fact.get('images') or {},
         'image_credits':document.get('image_credits') or fact.get('image_credits') or {},
@@ -700,9 +713,10 @@ async def ensure_country_photos(request: Request,content_hash: str,background_ta
     if claim_country_photo_enrichment(content_hash):
         article={**document['full_response'],'country_media':{**document['full_response'].get('country_media',{}),
             'version':2,'photo_layout':'contextual_v2','photo_ranking_version':1,'photo_timeout_seconds':720},
+            'photo_selection':document.get('photo_selection') or {},
             'country_photo_galleries':document.get('country_photo_galleries') or {}}
         background_tasks.add_task(_background_image_task,{},content_hash,document.get('images') or {},article=article,photos_only=True)
-        payload['status']='processing';payload['country_photo_enrichment']={'version':4,'status':'processing'}
+        payload['status']='processing';payload['country_photo_enrichment']={'version':ENRICHMENT_VERSION,'status':'processing'}
         payload['country_media']=article['country_media']
     else:payload=_country_photo_payload(_country_photo_document(content_hash))
     return payload
