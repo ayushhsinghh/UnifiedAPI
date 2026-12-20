@@ -56,6 +56,10 @@ class CountryContractTests(unittest.TestCase):
 
     def test_prompt_and_reusable_photo_metadata(self):
         self.assertIn('excluded',build_country_prompt(['excluded']))
+        pinned = build_country_prompt(['excluded'], 'JP')
+        self.assertIn('JP:Japan', pinned)
+        self.assertNotIn('excluded', pinned)
+        self.assertNotIn('FR:France', pinned)
         self.assertIn('at most FOUR',COUNTRY_IMAGE_INSTRUCTIONS)
         photos=photo_candidates(candidate());self.assertEqual(photos[0]['author'],'Actual author')
         self.assertNotIn('<',photos[0]['description'])

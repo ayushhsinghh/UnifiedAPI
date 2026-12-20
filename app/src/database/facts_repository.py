@@ -60,6 +60,24 @@ def get_recent_topic_keys(category: str, limit: Optional[int] = None) -> List[st
     return [doc["topic_key"] for doc in cursor if "topic_key" in doc]
 
 
+def country_index():
+    collection = get_db()[cfg.DAILY_FACTS_COLLECTION]
+    pipeline = [
+        {'$match': {'category': 'country', 'full_response.country_profile.identity.iso2': {'$type': 'string'}}},
+        {'$sort': {'created_at': -1}},
+        {'$group': {'_id': '$full_response.country_profile.identity.iso2', 'topic': {'$first': '$topic'},
+                    'created_at': {'$first': '$created_at'}, 'version': {'$first': '$full_response.country_profile.guide.version'}}},
+    ]
+    return {row['_id']: {'topic': row['topic'], 'generated_at': row['created_at'].isoformat(),
+                         'version': row.get('version')} for row in collection.aggregate(pipeline)}
+
+
+def country_profile(code):
+    return get_db()[cfg.DAILY_FACTS_COLLECTION].find_one(
+        {'category': 'country', 'full_response.country_profile.identity.iso2': code,
+         'full_response.country_profile.guide.version': 1}, {'_id': 0}, sort=[('created_at', -1)])
+
+
 def store_fact(fact_response: dict, category: str, generation_metadata: Optional[dict] = None) -> Optional[str]:
     """
     Store a generated fact in MongoDB for deduplication and caching.
@@ -68,6 +86,10 @@ def store_fact(fact_response: dict, category: str, generation_metadata: Optional
     """
     headline = fact_response.get("headline_fact", "")
     topic = fact_response.get("topic", "")
+    profile = fact_response.get('country_profile') or {}
+    if category == 'country' and profile.get('guide', {}).get('version') == 1:
+        # The existing unique content_hash index serializes competing inserts.
+        headline = 'country/guide/1/' + profile['identity']['iso2']
     content_hash = _compute_content_hash(headline)
 
     document = {

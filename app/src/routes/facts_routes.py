@@ -10,6 +10,7 @@ import asyncio
 import hmac
 import logging
 import re
+import secrets
 import time
 import uuid
 from typing import Optional
@@ -117,7 +118,7 @@ async def list_categories(request: Request) -> dict:
 
 
 async def process_fact_generation_task(
-    job_id: str, category: str, blocklist: list
+    job_id: str, category: str, blocklist: list, country_code=None, focus=None
 ) -> None:
     """Background task to generate a fact and update job state."""
     logger.info("Starting fact generation task for job %s", job_id)
@@ -125,17 +126,31 @@ async def process_fact_generation_task(
     
     generation_metadata = {}
     cached = None
+    options = {}
     try:
-        fact = await asyncio.wait_for(
-            generate_daily_fact(category, blocklist, generation_metadata=generation_metadata),
-            timeout=cfg.FACT_JOB_TIMEOUT_SECONDS - 5,
-        )
-        if not fact:
-            raise RuntimeError("All generation attempts failed")
+        if country_code:
+            from src.database.facts_repository import country_profile
+            cached = country_profile(country_code)
+            options['country_code'] = country_code
+        if focus:
+            options['focus'] = focus
+        if cached:
+            fact = dict(cached['full_response'])
+            generation_metadata = cached.get('generation_metadata') or {}
+        else:
+            fact = await asyncio.wait_for(
+                generate_daily_fact(category, blocklist, generation_metadata=generation_metadata, **options),
+                timeout=cfg.FACT_JOB_TIMEOUT_SECONDS - 5,
+            )
+            if not fact:
+                raise RuntimeError("All generation attempts failed")
     except Exception:
         logger.exception("Fact generation failed for job %s", job_id)
         try:
-            cached = get_random_cached_fact(category, include_metadata=True)
+            if country_code:
+                cached = country_profile(country_code)
+            elif not focus:
+                cached = get_random_cached_fact(category, include_metadata=True)
             if not cached or not cached.get("full_response"):
                 update_fact_job(job_id, "failed", error="Generation failed and no cached facts available.")
                 return
@@ -158,12 +173,22 @@ async def process_fact_generation_task(
                 if keys:
                     start_fact_images(content_hash, keys)
                     image_work=(fact["visual_suggestions"],content_hash,fact)
+            elif country_code:
+                cached = country_profile(country_code)
+                if not cached:
+                    raise ValueError('Country profile unavailable after insert')
+                fact = dict(cached['full_response'])
+                content_hash = cached['content_hash']
+                generation_metadata = cached.get('generation_metadata') or {}
             else:
                 # Exact duplicates still reference their existing images and state.
                 content_hash = _compute_content_hash(fact["headline_fact"])
             stored = get_fact_by_hash(content_hash)
         except Exception:
             logger.exception("Failed to store fact for job %s", job_id)
+            if country_code:
+                update_fact_job(job_id, "failed", error="Country profile could not be saved.")
+                return
     if stored and stored.get("images"):
         fact["images"] = stored["images"]
         fact['image_credits'] = stored.get('image_credits') or {}
@@ -602,6 +627,12 @@ async def _background_image_task(visual_suggestions: dict, content_hash: str, ex
                 for key in keys:set_fact_image_state(content_hash,key,'failed',clear=True,gallery=[])
                 report({'status':'insufficient','mode':'text_ranking','selected_count':len(photos),'minimum':10})
                 return
+            if country.get('guide') and not photos_only:
+                try:
+                    from src.facts.country_photos import inspect_country_photos
+                    await asyncio.wait_for(inspect_country_photos(photos), timeout=70)
+                except Exception as exc:
+                    logger.warning('Country visual observations unavailable: %s', type(exc).__name__)
             for index,key in enumerate(keys):
                 if index>=len(photos):
                     set_fact_image_state(content_hash,key,'not_requested',clear=True,gallery=[]);continue
@@ -678,6 +709,23 @@ async def ensure_country_photos(request: Request,content_hash: str,background_ta
     else:payload=_country_photo_payload(_country_photo_document(content_hash))
     return payload
 
+@router.get("/facts/countries")
+@limiter.limit("30/minute")
+async def list_country_profiles(request: Request):
+    from src.database.facts_repository import country_index
+    return {"profiles": country_index()}
+
+
+@router.get("/facts/countries/{code}/data")
+@limiter.limit("30/minute")
+async def country_comparison(request: Request, code: str):
+    from src.facts.country import REGISTRY
+    from src.facts.country_data import country_data
+    if code.upper() not in REGISTRY:
+        raise HTTPException(status_code=404, detail="Unknown country")
+    return await country_data(code.upper())
+
+
 @router.post("/facts/generate", dependencies=[Depends(require_facts_api_key)])
 @limiter.limit("10/day")
 async def generate_fact_job(
@@ -689,6 +737,9 @@ async def generate_fact_job(
         max_length=50,
         description="Fact category (e.g., 'food', 'space', 'indian_politics')",
     ),
+    country_code: Optional[str] = Query(None, min_length=2, max_length=2),
+    related_from: Optional[str] = Query(None, min_length=64, max_length=64),
+    link_index: Optional[int] = Query(None, ge=0, le=7),
 ) -> dict:
     """
     Start an asynchronous job to generate a random, structured, educational fact.
@@ -697,6 +748,28 @@ async def generate_fact_job(
     Returns a job_id. Use GET /api/facts/status/{job_id} to poll for completion.
     """
     category = validate_category(category)
+
+    focus = None
+    if category == 'country':
+        from src.facts.country import REGISTRY
+        from src.database.facts_repository import country_index
+        if country_code:
+            country_code = country_code.upper()
+            if country_code not in REGISTRY:
+                raise HTTPException(status_code=422, detail='Unknown country code')
+        else:
+            unused = set(REGISTRY) - set(country_index())
+            country_code = secrets.choice(sorted(unused or REGISTRY))
+    elif country_code:
+        raise HTTPException(status_code=422, detail='Country selection requires the country category')
+    if related_from is not None or link_index is not None:
+        if not related_from or link_index is None or category == 'country':
+            raise HTTPException(status_code=422, detail='Invalid related lesson')
+        profile = _country_photo_document(related_from)['full_response']['country_profile']
+        links = profile.get('guide', {}).get('learning', {}).get('links', [])
+        if link_index >= len(links) or links[link_index]['category'] != category:
+            raise HTTPException(status_code=422, detail='Unknown lesson connection')
+        focus = {**links[link_index], 'country': profile['identity']['name']}
 
     # Fetch dedup blocklist (category-scoped)
     try:
@@ -710,7 +783,7 @@ async def generate_fact_job(
     create_fact_job(job_id, category)
 
     # Queue background task
-    background_tasks.add_task(process_fact_generation_task, job_id, category, blocklist)
+    background_tasks.add_task(process_fact_generation_task, job_id, category, blocklist, country_code, focus)
 
     return {
         "success": True,

@@ -157,9 +157,13 @@ craft or cultural practice actually explained by that entry. Use its proper name
 stock-photo description or a long headline. Never invent a subject merely to obtain an image.
 """
 
-def build_country_prompt(blocklist):
+def build_country_prompt(blocklist, country_code=None):
     from .prompts import _EVIDENCE_INSTRUCTIONS
-    choices = ', '.join(f'{code}:{row["name"]}' for code, row in REGISTRY.items())
+    if country_code:
+        choices = f'{country_code}:{REGISTRY[country_code]["name"]}'
+        blocklist = []
+    else:
+        choices = ', '.join(f'{code}:{row["name"]}' for code, row in REGISTRY.items())
     return f"""Create an engaging country portrait for a curious non-expert. category country,
 schema_version 2.0, article_type country_profile. Choose ONE country from {choices}.
 Avoid previous topics: {', '.join(blocklist) or 'None'}. Match identity.iso2 and identity.name exactly.

@@ -3,7 +3,7 @@ import re
 
 PHOTO_VERSION = 2
 GROUPS = [('people','notable_people'),('places','notable_places'),('culture','everyday_life'),
-          ('contributions','global_contributions'),('products','products_and_industries'),('cities','major_cities')]
+          ('contributions','global_contributions'),('products','products_and_industries'),('cities','major_cities'),('food','food')]
 
 def subject_queries(item,kind=None):
     title=item.get('name') or item.get('title') or ''
@@ -31,6 +31,8 @@ def country_photo_entries(profile,extended=True):
     result=[]
     for kind,field in GROUPS if extended else GROUPS[:3]:
         items=profile.get('geography',{}).get(field,[]) if kind=='cities' else profile.get(field,[])
+        if kind == 'food':
+            items = profile.get('guide', {}).get('society', {}).get('food', [])
         for index,item in enumerate(items[:6]):
             title,queries=subject_queries(item,kind)
             country=profile.get('identity',{}).get('name','').casefold()
