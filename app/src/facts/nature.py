@@ -39,7 +39,6 @@ NATURE_LESSON_SCHEMA=_object({
     'variation_and_limits':_items(sourced({'title':_TEXT,'explanation':_TEXT})),
     'misconceptions':_items(sourced({'belief':_TEXT,'correction':_TEXT,'explanation':_TEXT})),
     'optional_depth':_items(sourced({'title':_TEXT,'explanation':_TEXT})),
-    'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
     'takeaways':_strings(),'related_topics':_strings(),
     'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':['overview','recognition','explanation','connections','example','observation']},
         'kind':{'type':'STRING','enum':['organism','named_species','feature','material','process','named_place','person','microscopy']},
@@ -165,7 +164,7 @@ def validate_nature_content(fact):
             if m['kind']=='reported' and any(m[k] is None for k in ('place','period','as_of')):return False
             if m['as_of'] is not None and not valid_date(m['as_of']):return False
         if not 1<=len(l['variation_and_limits'])<=4 or not 1<=len(l['misconceptions'])<=4 or len(l['optional_depth'])>3:return False
-        if not 1<=len(l['knowledge_checks'])<=3 or not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
+        if not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
         photos=l['photos'];feature_ids={p['id'] for p in features}
         if not 1<=len(photos)<=6 or not _unique_ids(photos) or len({p['section_id'] for p in photos})!=len(photos):return False
         return all(simple_id(p['id']) and 1<=len(p['queries'])<=2 and all(len(q)<=160 for q in p['queries'])
@@ -246,7 +245,7 @@ Optional measurements up to four: id/label/value/unit/basis/kind illustrative or
 place/period/as_of/source_ids. Reported values require all context and a valid nonfuture ISO date.
 Numbers must be finite and within 1e12. Use no numbers instead of invented precision.
 Give 1-4 variation_and_limits, 1-4 misconceptions belief/correction/explanation, up to three optional_depth,
-1-3 knowledge_checks with answer/explanation, 2-5 takeaways and 1-6 related_topics. All factual blocks
+2-5 takeaways and 1-6 related_topics. All factual blocks
 use resolving source_ids. Sources only at the bottom; root compatibility fields agree with the lesson.
 Never claim independent source, species, conservation or measurement verification. Photos have id/
 section_id overview/recognition/explanation/connections/example/observation, kind organism/named_species/

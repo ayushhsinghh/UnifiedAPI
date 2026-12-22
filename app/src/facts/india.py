@@ -19,7 +19,6 @@ INDIA_LESSON_SCHEMA = _object({
     'nuances':_items(sourced({'idea':_TEXT,'clarification':_TEXT})),
     'photos':_items(_object({'id':_TEXT,'section_id':_TEXT,'subject':_TEXT,
         'kind':{'type':'STRING','enum':['person','place','object','scene']},'query':_TEXT})),
-    'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
     'takeaways':_strings(),'related_topics':_strings(),
 })
 INDIA_RESPONSE_SCHEMA=deepcopy(PHYSICS_RESPONSE_SCHEMA)
@@ -70,7 +69,7 @@ def validate_india_content(fact):
         if any(c['id'] in {'opening','background','case-study','connections'} for c in l['chapters']):return False
         for c in l['chapters']:
             if not all(_nonempty(c[k]) for k in ('title','explanation','example','why_it_matters')) or not 2<=len(c['details'])<=4 or not all(map(_nonempty,c['details'])):return False
-        if not 1<=len(l['nuances'])<=3 or not 1<=len(l['knowledge_checks'])<=3:return False
+        if not 1<=len(l['nuances'])<=3:return False
         if not 2<=len(l['takeaways'])<=5 or len(l['timeline'])>6:return False
         if not all(linked(x) for x in [l['opening_story'],l['background'],*l['chapters'],l['case_study'],l['wider_connections'],*l['timeline'],*l['nuances']]):return False
         photos=l['photos'];sections={'opening','background','case-study','connections',*(c['id'] for c in l['chapters'])}
@@ -162,7 +161,7 @@ a historical exchange, a language tradition or an everyday institution. Vary reg
 Do NOT write an overview of India, a list of unrelated facts, or another country's portrait.
 Aim for a focused 7-10 minute read. Explain unfamiliar words on first use. Prefer short clear sentences.
 Flow: a concrete opening story and question; short central answer; enough background; 3-6 connected
-chapters; one real named case study; an optional timeline; wider connections; nuance; recall and takeaways.
+chapters; one real named case study; an optional timeline; wider connections; nuance; takeaways.
 Each chapter develops ONE part of the same topic in 100-180 words, with 2-4 useful details, a concrete
 example and why it matters. Explain how and why, not just names and dates. Never pad to hit a word count.
 Make the case study a complete 100-180-word explanation, with place and what it demonstrates.

@@ -30,7 +30,6 @@ HISTORY_LESSON_SCHEMA=_object({
  'consequences':_items(sourced({'id':_TEXT,'title':_TEXT,'domain':{'type':'STRING','enum':['borders','law','culture','economy','society','knowledge']},'place_and_period':_TEXT,'change':_TEXT,'causal_connection':_TEXT})),
  'legacy':_items(sourced({'id':_TEXT,'title':_TEXT,'place':_TEXT,'trace':_TEXT,'relationship':{'type':'STRING','enum':['direct_continuity','indirect_influence','commemoration']},'explanation':_TEXT})),
  'key_terms':_items(sourced({'term':_TEXT,'meaning':_TEXT})),
- 'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
  'takeaways':_strings(),'related_topics':_strings(),
  'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':list(SECTIONS)},'entry_id':NULL_TEXT,
   'kind':{'type':'STRING','enum':list(KINDS)},'subject':_TEXT,'target_period':_TEXT,'queries':_strings()}))})
@@ -107,7 +106,7 @@ def validate_history_content(f):
   if any(p['figure_id'] not in figure_ids or p['chronology_id'] not in timeline_ids for p in l['decisions']):return False
   if any(not valid_period(p) or p['relationship']=='contemporary_context' and (p['end_year']<l['identity']['start_year'] or p['start_year']>l['identity']['end_year']) for p in l['india']['connections']):return False
   if not any(p['relationship']=='contemporary_context' for p in l['india']['connections']):return False
-  if not 1<=len(l['setting']['locations'])<=5 or len(l['key_terms'])>6 or not 1<=len(l['knowledge_checks'])<=3 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
+  if not 1<=len(l['setting']['locations'])<=5 or len(l['key_terms'])>6 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
   if not set(SECTIONS)<={p['section_id'] for p in l['photos']}:return False
   if not timeline_ids<={p['entry_id'] for p in l['photos'] if p['section_id']=='chronology'}:return False
   for p in l['photos']:
@@ -184,7 +183,7 @@ place_and_period/change/causal_connection/source_ids. Explain the chain from eve
 legacy: 1-4 id/title/place/trace/relationship direct_continuity,indirect_influence,commemoration/explanation/
 source_ids. Separate surviving institutions, later influence and memorialisation. Avoid treating a modern
 memorial as an unchanged survival or drawing a straight causal line through unrelated later history.
-0-6 key_terms,1-3 knowledge_checks question/answer/explanation,3-6 takeaways,1-6 related_topics.
+0-6 key_terms,3-6 takeaways,1-6 related_topics.
 Unique lowercase simple slug IDs (max48) within each record group; combined people/evidence IDs also unique.
 All factual blocks use resolving source_ids. Prefer archives, museums, peer-reviewed historians and
 archaeology institutions; distinguish primary records from interpretation. Do not claim retrieval or

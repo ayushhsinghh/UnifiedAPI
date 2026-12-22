@@ -49,7 +49,7 @@ class ConstitutionContractTests(unittest.TestCase):
         mutations = [
             lambda l: l['constitutional_basis'][0].update(source_ids=['missing']),
             lambda l: l['explanation_steps'][0].update(basis_ids=['missing']),
-            lambda l: l['knowledge_checks'][0].update(related_step_ids=['missing']),
+            lambda l: l['explanation_steps'][0].update(id=''),
             lambda l: l['scope_and_limits'].update(who_it_concerns=[]),
             lambda l: l['constitutional_basis'][0].update(reference='Article unknown', quote_candidate='A long but unsupported legal quotation for this test.'),
             lambda l: l['diagram']['edges'][0].update(to_id='missing'),

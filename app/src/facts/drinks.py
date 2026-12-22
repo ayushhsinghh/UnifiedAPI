@@ -30,7 +30,6 @@ DRINKS_LESSON_SCHEMA=_object({
  'variations':_items(sourced({'id':_TEXT,'name':_TEXT,'place':_TEXT,'difference':_TEXT,'how_it_developed':_TEXT,'evidence_and_uncertainty':_TEXT})),
  'serving_context':sourced({'glassware':_TEXT,'pairing_and_customs':_TEXT,'alcohol_free_option':NULL_TEXT,'practical_notes':_TEXT}),
  'troubleshooting':_items(_object({'problem':_TEXT,'cause':_TEXT,'fix':_TEXT})),
- 'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
  'takeaways':_strings(),'related_drinks':_strings(),
  'photos':{**_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':list(SECTIONS)},'entry_id':NULL_TEXT,
      'kind':{'type':'STRING','enum':['drink','ingredient','process','named_place','person','historical_object']},'subject':_TEXT,'queries':_strings()})),'minItems':4,'maxItems':18}})
@@ -262,7 +261,7 @@ def validate_drinks_content(f, errors=None):
    if not 1<=len(l['science'])<=3:return reject('science requires 1..3 entries')
    for era in ([] if third else l['production_evolution'].values()):
     if not 2<=len(era['steps'])<=6 or not 1<=len(era['equipment'])<=8:return reject('Invalid production_evolution steps or equipment count')
-  if not (1<=len(l['troubleshooting'])<=5 and 1<=len(l['knowledge_checks'])<=3 and 2<=len(l['takeaways'])<=5 and (third or 1<=len(l['related_drinks'])<=6)):return reject('Invalid troubleshooting, knowledge check, takeaway or related-drink count')
+  if not (1<=len(l['troubleshooting'])<=5 and 2<=len(l['takeaways'])<=5 and (third or 1<=len(l['related_drinks'])<=6)):return reject('Invalid troubleshooting, knowledge check, takeaway or related-drink count')
   return True
  except (KeyError,ValueError,TypeError,OverflowError):return reject('Invalid field type or missing field in drinks_lesson')
 
@@ -280,7 +279,7 @@ language and easy-to-medium detail. Cover cocktails, mocktails, coffee, tea, win
 regional beverages. Each section has ONE purpose. Do not repeat the same definition, ingredient list,
 origin date, method or science explanation in several sections.
 READING ORDER: cover; opening; Meet the drink; story; making and meaningful changes; one science
-explanation; India recipe; variations and related drinks; serving; documentary carousel; recall; sources.
+explanation; India recipe; variations and related drinks; serving; documentary carousel; takeaways; sources.
 identity: name/local_names/drink_type/country_names/region/alcohol_status and optional strength_context.
 hook is a short cover subtitle. opening has heading, introduction, question, source_ids. Write ONE
 50-70 word introduction with a specific intriguing detail, not an overview repeated under two headings.
@@ -328,7 +327,7 @@ For naturally non-alcoholic coffee, tea or other drinks, alcohol_free_option is 
 section explaining that the drink is already alcohol-free. Use the specific drink_type coffee/tea/cocoa/
 juice/soft_drink where appropriate, rather than using non_alcoholic as its only identity.
 Explain service rituals, suitable pairings and how to adjust the result, without repeating recipe steps.
-Give 1-5 troubleshooting entries, 1-3 knowledge_checks with answers, and 2-5 takeaways.
+Give 1-5 troubleshooting entries, and 2-5 takeaways.
 All factual blocks resolve source_ids. Sources stay at the bottom. Use credible culinary associations,
 producers for methods, archives for history and primary scientific sources. No invented sources, quotes,
 ABV, prices, legal ages, health benefits or claims of independent verification. Root compatibility fields

@@ -41,7 +41,7 @@ class BiologyContractTests(unittest.TestCase):
             lambda l: l['context'].update(conditions=[]),
             lambda l: l['explanation_steps'].pop(),
             lambda l: l['explanation_steps'][0].update(player_ids=['missing']),
-            lambda l: l['knowledge_checks'][0].update(related_step_ids=['missing']),
+            lambda l: l['explanation_steps'][0].update(id=''),
             lambda l: l['big_idea'].update(analogy='Some comparison', analogy_limit=''),
             lambda l: l['diagram']['edges'][0].update(to_id='missing'),
             lambda l: l['diagram']['edges'][0].update(to_id='a'),

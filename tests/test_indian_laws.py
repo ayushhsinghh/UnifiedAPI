@@ -38,7 +38,7 @@ class IndianLawContractTests(unittest.TestCase):
             lambda l:l['legal_basis'][0].update(source_kind='commentary'),
             lambda l:l['legal_basis'][0].update(commencement_date='2024-02-31'),
             lambda l:l['explanation_steps'][0].update(basis_ids=['missing']),
-            lambda l:l['knowledge_checks'][0].update(related_step_ids=['missing']),
+            lambda l: l['explanation_steps'][0].update(id=''),
             lambda l:l['applicability'].update(jurisdiction=''),
             lambda l:l['worked_example'].update(limits=''),
             lambda l:l.update(lesson_type='case_explainer',case_note=None),

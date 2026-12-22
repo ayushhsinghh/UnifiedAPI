@@ -31,7 +31,6 @@ TECHNOLOGY_LESSON_SCHEMA=_object({
     'practical_implications':_items(sourced({'title':_TEXT,'explanation':_TEXT})),
     'misconceptions':_items(sourced({'belief':_TEXT,'correction':_TEXT,'explanation':_TEXT})),
     'optional_depth':_items(sourced({'title':_TEXT,'explanation':_TEXT})),
-    'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
     'takeaways':_strings(),'related_topics':_strings(),
     'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':['overview','system','walkthrough','example','tradeoffs','implications']},
         'kind':{'type':'STRING','enum':['hardware','component','process','named_model','historical_object','screenshot','person']},
@@ -100,7 +99,7 @@ def validate_technology_content(fact):
         if not 1<=len(example['starting_conditions'])<=5 or not 2<=len(example['actions'])<=6 or len(example['limits'])>4:return False
         if not 1<=len(l['tradeoffs'])<=4 or not 1<=len(l['practical_implications'])<=4:return False
         if len(l['failure_modes'])>3 or len(l['optional_depth'])>3 or not 1<=len(l['misconceptions'])<=4:return False
-        if not 1<=len(l['knowledge_checks'])<=3 or not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
+        if not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
         version=l['version_context']
         if version is not None and (not re.fullmatch(r'\d{4}-\d{2}-\d{2}',version['as_of']) or date.fromisoformat(version['as_of'])>date.today()):return False
         photos=l['photos']
@@ -157,8 +156,7 @@ worked_example has title, kind illustrative/source_described, starting_condition
 explanation and limits. Invented examples are illustrative; never claim execution, measured performance,
 real logs or actual responses. State assumptions. Use cited documented examples only when justified.
 Give 1-4 tradeoffs (benefit/cost/when_it_matters), up to three failure_modes (symptom/cause/what_it_shows),
-1-4 practical_implications, 1-4 misconceptions, optional_depth up to three entries, 1-3 knowledge_checks
-with answer/explanation, 2-5 takeaways and related_topics. Explain consequences rather than specifications.
+1-4 practical_implications, 1-4 misconceptions, optional_depth up to three entries, 2-5 takeaways and related_topics. Explain consequences rather than specifications.
 Optional depth clarifies the same idea; omit advanced maths and configuration tutorials.
 version_context is null for stable version-independent concepts. When needed, supply system/version/as_of
 (valid YYYY-MM-DD, not a future date)/scope/source_ids; explain applicability without claiming latest status.

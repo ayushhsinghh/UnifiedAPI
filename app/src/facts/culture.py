@@ -26,7 +26,6 @@ CULTURE_LESSON_SCHEMA=_object({
    'influences':_items(sourced({'id':_TEXT,'name':_TEXT,'example':_TEXT,'connection':_TEXT}))}),
  'living_culture':sourced({'introduction':_TEXT,'variations':_items(sourced({'id':_TEXT,'community_or_region':_TEXT,'difference':_TEXT,'explanation':_TEXT}))}),
  'key_terms':_items(sourced({'term':_TEXT,'meaning':_TEXT})),
- 'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
  'takeaways':_strings(),'related_topics':_strings(),
  'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':list(SECTIONS)},'entry_id':NULL_TEXT,
    'kind':{'type':'STRING','enum':['named_place','person','historical_object','attire','architecture','food','music','festival','map','everyday','process']},
@@ -105,7 +104,7 @@ def validate_culture_content(f):
   if any(len({p['id'] for p in rows})!=len(rows) for rows in refs.values()):return False
   if not set(MARKERS)<={p['kind'] for p in l['markers']}:return False
   if not 1<=len(l['identity']['peoples'])<=6 or not 1<=len(l['identity']['languages'])<=8 or len(l['identity']['local_names'])>5:return False
-  if len(l['key_terms'])>6 or not 1<=len(l['knowledge_checks'])<=3 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
+  if len(l['key_terms'])>6 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
   sections=set(SECTIONS)-({'india'} if not l['india_connections']['connections'] else set())
   if not sections<={p['section_id'] for p in l['photos']}:return False
   if not {p['id'] for p in l['markers']}<={p['entry_id'] for p in l['photos'] if p['section_id']=='markers'}:return False
@@ -180,7 +179,7 @@ influences name/example/connection. Explain migration, trade, religion, art or d
 including specific subcultures and adaptation, without claiming unrelated trends were borrowed.
 living_culture has introduction and 1-4 variations community_or_region/difference/explanation. Cultures
 remain living and internally diverse; include local perspectives with sources, not invented quotations.
-0-6 key_terms, 1-3 knowledge_checks question/answer/explanation, 3-6 takeaways, 1-6 related_topics.
+0-6 key_terms,  3-6 takeaways, 1-6 related_topics.
 All repeated records have unique simple lowercase slug IDs, max48 characters. All factual blocks use
 resolving source_ids. Use museums, community cultural institutions, primary historical records, scholarly
 anthropology and heritage agencies. Sources only in bottom references. Do not claim source retrieval or

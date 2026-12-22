@@ -45,7 +45,6 @@ ECONOMICS_LESSON_SCHEMA = _object({
     'conditions_and_limits': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
     'misconceptions': _items(sourced({'belief': _TEXT, 'correction': _TEXT, 'explanation': _TEXT})),
     'optional_depth': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT})),
     'takeaways': _strings(), 'related_topics': _strings(),
     'photos': _items(_object({'id': _TEXT,
         'section_id': {'type': 'STRING', 'enum': ['overview', 'mechanism', 'example', 'effects', 'case', 'limits']},
@@ -133,7 +132,7 @@ def validate_economics_content(fact):
         if any(e['actor_id'] not in actor_ids for e in lesson['distributional_effects']): return False
         if len({e['actor_id'] for e in lesson['distributional_effects']}) != len(lesson['distributional_effects']): return False
         if not 1 <= len(lesson['conditions_and_limits']) <= 4 or not 1 <= len(lesson['misconceptions']) <= 4: return False
-        if len(lesson['optional_depth']) > 3 or not 1 <= len(lesson['knowledge_checks']) <= 3: return False
+        if len(lesson['optional_depth']) > 3: return False
         if not 2 <= len(lesson['takeaways']) <= 5 or not 1 <= len(lesson['related_topics']) <= 6: return False
         photos = lesson['photos']
         if len(photos) > 6 or not _unique_ids(photos) or len({p['section_id'] for p in photos}) != len(photos): return False
@@ -195,7 +194,7 @@ entries, without forcing winners or losers where irrelevant. Explain unequal eff
 differences where justified. real_world_case is nullable; include title/place/period/explanation/connection/
 limits/source_ids only for a supported case. Otherwise omit it rather than fabricate a real event.
 Include 1-4 conditions_and_limits, 1-4 misconceptions (belief/correction/explanation), up to three
-optional_depth entries, 1-3 knowledge_checks with answer/explanation, 2-5 takeaways and 1-6 related_topics.
+optional_depth entries, 2-5 takeaways and 1-6 related_topics.
 All explanatory facts reference root sources through source_ids; do not add inline source lists.
 Use primary public statistical agencies, central banks, public institutions and accessible research.
 Distinguish economic mechanism, empirical finding and policy opinion. State period, region, units,

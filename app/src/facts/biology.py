@@ -34,7 +34,6 @@ BIOLOGY_LESSON_SCHEMA = _object({
     }),
     'key_terms': _items(_object({'term': _TEXT, 'definition': _TEXT})),
     'deeper_detail': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'id': _TEXT, 'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT, 'related_step_ids': _strings()})),
     'takeaways': _strings(), 'related_concepts': _strings(),
 })
 # Additive and nullable so the payload can omit an unnecessary extra illustration.
@@ -62,15 +61,13 @@ def validate_biology_content(fact):
         idea = lesson['big_idea']
         if not _nonempty(idea['explanation']) or (idea['analogy'] and not _nonempty(idea['analogy_limit'])):
             return False
-        players, steps, checks = lesson['key_players'], lesson['explanation_steps'], lesson['knowledge_checks']
+        players, steps = lesson['key_players'], lesson['explanation_steps']
         if not 2 <= len(players) <= 6 or not _unique_ids(players) or any(not all(_nonempty(p[k]) for k in ('name', 'role')) for p in players):
             return False
-        if not 3 <= len(steps) <= 5 or not _unique_ids(steps) or not 2 <= len(checks) <= 3 or not _unique_ids(checks):
+        if not 3 <= len(steps) <= 5 or not _unique_ids(steps):
             return False
-        player_ids, step_ids = {p['id'] for p in players}, {s['id'] for s in steps}
+        player_ids = {p['id'] for p in players}
         if any(not all(_nonempty(s[k]) for k in ('title', 'explanation')) or not s['player_ids'] or not set(s['player_ids']) <= player_ids for s in steps):
-            return False
-        if any(not all(_nonempty(c[k]) for k in ('question', 'answer', 'explanation')) or not c['related_step_ids'] or not set(c['related_step_ids']) <= step_ids for c in checks):
             return False
         example = lesson['worked_example']
         if not all(_nonempty(example[k]) for k in ('title', 'situation', 'outcome', 'interpretation')) or not example['reasoning_steps']:
@@ -133,11 +130,11 @@ Choose from {CATEGORY_HINTS.get('biology', 'living systems')}. Avoid these previ
 Return schema_version 2.0 and article_type biology_lesson with the supplied schema.
 Choose ONE lesson_type: process, structure_function, inheritance, adaptation_evolution, ecosystem.
 Use the question, context, big idea, 2-6 key players, 3-5 connected causal steps, one worked example,
-one changed-condition scenario, misconceptions, evidence and limits, 2-3 checks, and takeaways.
+one changed-condition scenario, misconceptions, evidence and limits, and takeaways.
 Define terms before using them; keep deeper_detail and key_terms optional arrays. Explain the entire
 main idea without requiring readers to open deeper detail. State the organism, biological scale,
 location and conditions. Do not generalize a finding across species or conditions without support.
-Each explanation step names valid player_ids; each check names valid related_step_ids.
+Each explanation step names valid player_ids.
 Separate evidence observations from explanations. Label evidence experimental/observational/comparative/model.
 State uncertainty and scope limits. Never invent experiments, measurements, evidence or citations.
 For evolution, distinguish individual responses from population changes across generations.

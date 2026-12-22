@@ -26,7 +26,6 @@ POLITICS_LESSON_SCHEMA=_object({
  'citizen_view':sourced({'why_it_matters':_TEXT,'channels':_items(sourced({'id':_TEXT,'name':_TEXT,'what_it_does':_TEXT,'scope':_TEXT}))}),
  'confusions':_items(sourced({'id':_TEXT,'belief':_TEXT,'correction':_TEXT,'explanation':_TEXT})),
  'key_terms':_items(sourced({'term':_TEXT,'meaning':_TEXT})),
- 'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
  'takeaways':_strings(),'related_topics':_strings(),
  'diagram_prompt':_TEXT,
  'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':list(SECTIONS)},'entry_id':NULL_TEXT,
@@ -108,7 +107,7 @@ def validate_politics_content(f):
   if any(not valid_politics_date(p['date']) for p in l['changes']):return False
   if [p['date'] for p in l['changes']]!=sorted(p['date'] for p in l['changes']):return False
   if l['identity']['as_of'] and any(p['date']>l['identity']['as_of'] for p in l['changes']):return False
-  if not 1<=len(l['identity']['institutions'])<=6 or len(l['key_terms'])>6 or not 1<=len(l['knowledge_checks'])<=3 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
+  if not 1<=len(l['identity']['institutions'])<=6 or len(l['key_terms'])>6 or not 3<=len(l['takeaways'])<=6 or not 1<=len(l['related_topics'])<=6:return False
   active=set(SECTIONS)-({'changes'} if not l['changes'] else set())
   if not active<={p['section_id'] for p in l['photos']}:return False
   refs=politics_refs(l)
@@ -186,7 +185,7 @@ background in context and omit the dated change. No forced chronology or claimed
 citizen_view:why_it_matters and 1-4 channels id/name/what_it_does/scope/source_ids. Teach universal civic
 understanding, sources of information and representative roles, not personalised electoral persuasion.
 confusions: 2-4:id/belief/correction/explanation/source_ids, concrete mixups rather than generic disclaimers.
-0-6 key_terms, 1-3 knowledge_checks question/answer/explanation,3-6 takeaways, 1-6 related_topics. diagram_prompt
+0-6 key_terms, 3-6 takeaways, 1-6 related_topics. diagram_prompt
 explains the actual process roles, decision and result in one educational figure, concise meaningful labels.
 Every factual block uses resolving source_ids. Prefer official ECI, Parliament/Sansad, state legislature,
 local election authority, government and court records for rules and cases; label interpretations and

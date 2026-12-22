@@ -54,7 +54,7 @@ class PhysicsContractTests(unittest.TestCase):
     def test_steps_checks_analogies_and_symbol_references_are_bounded(self):
         cases = [
             lambda l: l['explanation_steps'].pop(),
-            lambda l: l['knowledge_checks'][0].update(related_step_ids=['missing']),
+            lambda l: l['explanation_steps'][0].update(id=''),
             lambda l: l['intuition'].update(analogy_limit=''),
             lambda l: l['mathematics'][0].update(symbol_ids=['undefined']),
             lambda l: l.update(model_limits=[]),

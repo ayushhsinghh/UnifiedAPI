@@ -9,19 +9,15 @@ from image_fixtures import add_image_plan
 
 
 class PilotTests(unittest.TestCase):
-    def test_bad_checks_and_connections_fail_before_publication(self):
+    def test_full_articles_require_connections_without_quizzes(self):
         for category in learning.PILOT_GUIDANCE:
             fact = with_learning({category + '_lesson': {}}, category)
-            block = fact['learning']
-            lesson = block if category == 'digital_myths' else fact[category + '_lesson']
-            checks = lesson['knowledge_checks']
             with self.subTest(category=category):
                 self.assertIsNone(learning.learning_error(fact, category, ['physics']))
                 self.assertIn('connection', learning.learning_error(fact, category, ['history']))
-                checks[1]['distractors'][0] = ' CORRECT '
-                self.assertIn('distinct choices', learning.learning_error(fact, category, ['physics']))
-                checks.pop()
-                self.assertIn('three', learning.learning_error(fact, category, ['physics']))
+                schema = learning.learning_schema({'properties': {}, 'required': []}, category)
+                fields = schema['properties']['learning']['properties']
+                self.assertEqual(set(fields), {'objective', 'main_idea', 'connections'})
 
     def test_archive_search_escapes_input_and_filters_before_pagination(self):
         collection = Mock()

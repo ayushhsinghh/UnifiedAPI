@@ -36,7 +36,6 @@ CONSTITUTION_LESSON_SCHEMA = _object({
                             'question': _TEXT, 'decision': _TEXT, 'significance': _TEXT, 'limits': _TEXT}), 'nullable': True},
     'key_terms': _items(_object({'term': _TEXT, 'definition': _TEXT})),
     'deeper_detail': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'id': _TEXT, 'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT, 'related_step_ids': _strings()})),
     'takeaways': _strings(), 'related_concepts': _strings(),
 })
 CONSTITUTION_LESSON_SCHEMA['properties']['supporting_image'] = deepcopy(PHYSICS_RESPONSE_SCHEMA['properties']['physics_lesson']['properties']['supporting_image'])
@@ -69,7 +68,7 @@ def validate_constitution_content(fact):
         sources = {item['id']: item for item in fact['sources']}
         def attributed(item):
             return bool(item['source_ids']) and set(item['source_ids']) <= sources.keys() and any(official_source(sources[key]['url']) for key in item['source_ids'])
-        bases, steps, checks = l['constitutional_basis'], l['explanation_steps'], l['knowledge_checks']
+        bases, steps = l['constitutional_basis'], l['explanation_steps']
         if not 1 <= len(bases) <= 3 or not _unique_ids(bases):
             return False
         for b in bases:
@@ -77,12 +76,10 @@ def validate_constitution_content(fact):
                 return False
             if b['quote_candidate'] and (b['source_kind'] != 'constitutional_text' or not re.fullmatch(r'Article [1-9][0-9]{0,2}[A-Z]{0,2}', b['reference']) or not 40 <= len(b['quote_candidate']) <= 1200):
                 return False
-        if not 3 <= len(steps) <= 5 or not _unique_ids(steps) or not 2 <= len(checks) <= 3 or not _unique_ids(checks):
+        if not 3 <= len(steps) <= 5 or not _unique_ids(steps):
             return False
-        basis_ids, step_ids = {b['id'] for b in bases}, {s['id'] for s in steps}
+        basis_ids = {b['id'] for b in bases}
         if any(not all(_nonempty(s[k]) for k in ('title', 'explanation')) or not s['basis_ids'] or not set(s['basis_ids']) <= basis_ids or not attributed(s) for s in steps):
-            return False
-        if any(not all(_nonempty(c[k]) for k in ('question', 'answer', 'explanation')) or not c['related_step_ids'] or not set(c['related_step_ids']) <= step_ids for c in checks):
             return False
         example = l['worked_example']
         if not all(_nonempty(example[k]) for k in ('title', 'situation', 'outcome', 'limits')) or not example['reasoning_steps'] or not attributed(example):
@@ -140,7 +137,7 @@ Avoid prior topics: {blocklist!r}. Return schema_version 2.0 and article_type co
 Choose ONE lesson_type right_or_principle/institution/procedure/amendment/case_explainer.
 Start with a clearly hypothetical everyday situation. Then give the plain meaning, 1-3 relevant
 constitutional_basis entries, 3-5 explanation steps, one worked hypothetical example, scope and limits,
-common confusions, 2-3 checks linked to step IDs, takeaways and related concepts. Define terms immediately.
+common confusions, takeaways and related concepts. Define terms immediately.
 Keep optional key_terms, deeper_detail, amendment_timeline and case_note short or empty/null unless useful.
 An amendment lesson needs its relevant timeline; a case_explainer needs one relevant case_note.
 Separate constitutional_text, judgment, amendment and ordinary_law. State provision_type and legal_effect

@@ -47,10 +47,6 @@ PHYSICS_LESSON_SCHEMA = _object({
     'misconceptions': _items(text_item({'belief': _TEXT, 'correction': _TEXT, 'explanation': _TEXT})),
     'applications': _items(text_item({'title': _TEXT, 'explanation': _TEXT})),
     'model_limits': _strings(),
-    'knowledge_checks': _items(_object({
-        'id': _TEXT, 'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT,
-        'misconception': _TEXT, 'related_step_ids': _strings(),
-    })),
     'takeaways': _strings(), 'related_concepts': _strings(),
 })
 PHYSICS_LESSON_SCHEMA['properties']['supporting_image'] = {
@@ -187,14 +183,10 @@ def validate_physics_content(fact):
             return False
         if lesson['intuition']['analogy'] and not _nonempty(lesson['intuition']['analogy_limit']):
             return False
-        steps, checks = lesson['explanation_steps'], lesson['knowledge_checks']
-        if not 3 <= len(steps) <= 5 or not _unique_ids(steps) or not 2 <= len(checks) <= 3 or not _unique_ids(checks):
+        steps = lesson['explanation_steps']
+        if not 3 <= len(steps) <= 5 or not _unique_ids(steps):
             return False
         if any(not all(_nonempty(s[k]) for k in ('title', 'explanation')) for s in steps):
-            return False
-        ids = {s['id'] for s in steps}
-        if any(not all(_nonempty(c[k]) for k in ('question', 'answer', 'explanation'))
-               or not c['related_step_ids'] or not set(c['related_step_ids']) <= ids for c in checks):
             return False
         if not lesson['takeaways'] or not lesson['model_limits'] or any(not _nonempty(t) for t in lesson['takeaways'] + lesson['model_limits']):
             return False
@@ -251,8 +243,7 @@ Do not repeat these previous topics: {blocklist!r}.
 Return schema_version 2.0, article_type physics_lesson and the supplied structured schema.
 The plain-language route must make sense without opening mathematics. Define unfamiliar terms.
 Follow the shared 3-5-image article plan. Keep structured diagrams separate from generated art.
-Use 3-5 connected cause-and-effect explanation_steps, ONE worked example, 2-3 knowledge_checks
-and concise takeaways. Checks must be answerable from the lesson and related_step_ids must resolve.
+Use 3-5 connected cause-and-effect explanation_steps, one worked example and concise takeaways.
 Explain each application's mechanism, not just its name. Pair misconceptions with reasoned corrections.
 Every analogy must state its limitations. State approximations and model_limits visibly.
 Keep history, quotes, timelines and cultural connections optional. Use Indian examples only when useful.

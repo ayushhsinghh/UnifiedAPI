@@ -43,7 +43,6 @@ AGRICULTURE_LESSON_SCHEMA = _object({
     'conditions_and_limits':_items(EXPLANATION),
     'misconceptions':_items(sourced({'belief':_TEXT,'correction':_TEXT,'explanation':_TEXT})),
     'optional_depth':_items(EXPLANATION),
-    'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
     'takeaways':_strings(),'related_topics':_strings(),
     'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':['overview','context','process','case','tradeoffs','limits']},
         'kind':{'type':'STRING','enum':['crop','tool','material','process','named_place','person','historical_object']},
@@ -189,7 +188,7 @@ def validate_agriculture_content(fact):
         if len(l['identity']['local_names'])>4 or len(l['key_terms'])>6 or len(context['crops'])>6 or len(context['growing_conditions'])>4 or len(case['crops'])>6:return False
         if not 1<=len(l['benefits_and_tradeoffs'])<=4 or any(not 1<=len(b['requirements'])<=4 for b in l['benefits_and_tradeoffs']):return False
         if not 1<=len(l['conditions_and_limits'])<=4 or not 1<=len(l['misconceptions'])<=4 or len(l['optional_depth'])>3:return False
-        if not 1<=len(l['knowledge_checks'])<=3 or not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
+        if not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
         measurements=l['measurements']
         if len(measurements)>5 or not _unique_ids(measurements):return False
         for m in measurements:
@@ -253,7 +252,7 @@ State per-plant, per-plot, per-area or other basis. No universal fertilizer/pest
 crop diseases, unsupported savings/yield percentages, efficacy guarantees or financial returns.
 Give 1-4 benefits_and_tradeoffs with benefit/explanation/1-4 requirements/costs_and_limits, 1-4
 conditions_and_limits, 1-4 misconceptions belief/correction/explanation, up to three optional_depth
-entries, 1-3 knowledge_checks with answer/explanation, 2-5 takeaways and 1-6 related_topics.
+entries, 2-5 takeaways and 1-6 related_topics.
 All factual blocks use resolving source_ids. Root compatibility fields agree with the lesson.
 No inline source lists; references stay at the bottom. Do not claim independent verification or live
 retrieval. Additional detail clarifies the same concept, without becoming advanced coursework.

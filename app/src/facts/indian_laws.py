@@ -35,7 +35,6 @@ LAW_LESSON_SCHEMA = _object({
         'change': _TEXT, 'significance': _TEXT})),
     'commentary': _items(sourced({'title': _TEXT, 'explanation': _TEXT, 'limits': _TEXT})),
     'deeper_detail': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'id': _TEXT, 'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT, 'related_step_ids': _strings()})),
     'takeaways': _strings(), 'related_concepts': _strings(),
 })
 INDIAN_LAWS_RESPONSE_SCHEMA = deepcopy(PHYSICS_RESPONSE_SCHEMA)
@@ -93,11 +92,6 @@ def validate_indian_laws_content(fact):
                 return False
         if not 1 <= len(lesson['common_confusions']) <= 3 or any(not filled(x, ('confusion', 'clarification')) or not linked(x) for x in lesson['common_confusions']):
             return False
-        checks = lesson['knowledge_checks']
-        if not 1 <= len(checks) <= 3 or not _unique_ids(checks):
-            return False
-        if any(not filled(c, ('question', 'answer', 'explanation')) or not c['related_step_ids'] or not set(c['related_step_ids']) <= {s['id'] for s in steps} for c in checks):
-            return False
         case = lesson['case_note']
         if lesson['lesson_type'] == 'case_explainer' and not case:
             return False
@@ -135,7 +129,7 @@ Avoid these previous topics: {', '.join(blocklist) or 'None'}.
 Do not make this a constitutional lesson, exam syllabus, personalized legal advice or litigation strategy.
 Use lesson_type concept, right_or_duty, procedure, comparison or case_explainer.
 Flow: hypothetical situation, plain rule, applicability, 2-5 explanation steps, worked example,
-optional contrast, common confusions, optional deeper context, 1-3 checks, 2-4 takeaways.
+optional contrast, common confusions, optional deeper context, 2-4 takeaways.
 Explain terms at first use. Each article teaches one idea in 3-6 minutes.
 Use Acts and codes as primary authority; commentary only adds context and cannot override law or judgments.
 legal_basis contains 1-4 accurately named instruments with year and precise section/rule locators.

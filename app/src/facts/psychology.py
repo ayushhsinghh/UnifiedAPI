@@ -18,8 +18,7 @@ diagram = _object({
 PSYCHOLOGY_LESSON_SCHEMA = _object({
     'lesson_type': {'type': 'STRING', 'enum': LESSON_TYPES},
     'question': _TEXT, 'learning_goal': _TEXT,
-    'opening_scenario': _object({'title': _TEXT, 'situation': _TEXT, 'question': _TEXT,
-        'prediction': {**_object({'prompt': _TEXT, 'reveal': _TEXT, 'explanation': _TEXT}), 'nullable': True}}),
+    'opening_scenario': _object({'title': _TEXT, 'situation': _TEXT, 'question': _TEXT}),
     'big_idea': sourced({'name': _TEXT, 'explanation': _TEXT}),
     'explanation_steps': _items(sourced({'id': _TEXT, 'title': _TEXT, 'explanation': _TEXT})),
     'diagram': sourced(diagram['properties']),
@@ -39,7 +38,6 @@ PSYCHOLOGY_LESSON_SCHEMA = _object({
     'practical_application': _items(sourced({'suggestion': _TEXT, 'reasoning': _TEXT, 'limitations': _TEXT})),
     'key_terms': _items(_object({'term': _TEXT, 'definition': _TEXT})),
     'deeper_detail': _items(sourced({'title': _TEXT, 'explanation': _TEXT})),
-    'knowledge_checks': _items(_object({'id': _TEXT, 'question': _TEXT, 'answer': _TEXT, 'explanation': _TEXT, 'related_step_ids': _strings()})),
     'takeaways': _strings(), 'related_concepts': _strings(),
 })
 PSYCHOLOGY_LESSON_SCHEMA['properties']['supporting_image'] = deepcopy(PHYSICS_RESPONSE_SCHEMA['properties']['physics_lesson']['properties']['supporting_image'])
@@ -62,16 +60,10 @@ def validate_psychology_content(fact):
                           (lesson['worked_example'], ('title', 'situation', 'outcome', 'interpretation'))]:
             if not all(_nonempty(obj[k]) for k in keys):
                 return False
-        prediction = lesson['opening_scenario']['prediction']
-        if prediction and not all(_nonempty(value) for value in prediction.values()):
-            return False
-        steps, checks = lesson['explanation_steps'], lesson['knowledge_checks']
-        if not 3 <= len(steps) <= 5 or not _unique_ids(steps) or not 2 <= len(checks) <= 3 or not _unique_ids(checks):
+        steps = lesson['explanation_steps']
+        if not 3 <= len(steps) <= 5 or not _unique_ids(steps):
             return False
         if any(not all(_nonempty(s[k]) for k in ('title', 'explanation')) for s in steps):
-            return False
-        ids = {s['id'] for s in steps}
-        if any(not all(_nonempty(c[k]) for k in ('question', 'answer', 'explanation')) or not c['related_step_ids'] or not set(c['related_step_ids']) <= ids for c in checks):
             return False
         known_sources = {s['id'] for s in fact.get('sources', [])}
         evidence = lesson['evidence']
@@ -139,10 +131,9 @@ Choose from {CATEGORY_HINTS.get('psychology', 'thinking and behavior')}. Avoid p
 Return schema_version 2.0, article_type psychology_lesson, and the structured schema.
 Choose lesson_type cognitive_process, learning_behavior, social_influence, or research_finding.
 Start with a short everyday opening_scenario, explicitly illustrative rather than a reported experiment.
-An optional prediction is a thought exercise with a reveal and explanation, never a diagnostic test,
-personality score, or proof that this reader has a bias. Use null when it adds little.
+The scenario is never a diagnostic test, personality score, or proof that the reader has a bias.
 Then explain the named big_idea, 3-5 causal/interpretive steps, one worked example, evidence,
-alternative explanations, boundary conditions, modest practical applications, 2-3 checks and takeaways.
+alternative explanations, boundary conditions, modest practical applications, and takeaways.
 Keep the complete main explanation accessible without deeper_detail; key_terms and deeper_detail may be empty.
 Never assume a personal trait or say 'your brain tricks you'. Do not diagnose or give treatment advice.
 Separate each finding from its interpretation. Distinguish association from causation.

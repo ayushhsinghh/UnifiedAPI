@@ -31,7 +31,7 @@ GEOGRAPHY_LESSON_SCHEMA=_object({
     'human_connections':_items(sourced({'title':_TEXT,'explanation':_TEXT})),
     'variations':_items(sourced({'title':_TEXT,'conditions':_TEXT,'difference':_TEXT})),
     'misconceptions':_items(sourced({'belief':_TEXT,'correction':_TEXT,'explanation':_TEXT})),
-    'limits':_strings(),'knowledge_checks':_items(_object({'question':_TEXT,'answer':_TEXT,'explanation':_TEXT})),
+    'limits':_strings(),
     'takeaways':_strings(),'related_topics':_strings(),
     'photos':_items(_object({'id':_TEXT,'section_id':{'type':'STRING','enum':['overview','location','process','case-study','connections','variations']},
         'kind':{'type':'STRING','enum':['subject','detail','process','named_place','satellite','historical_object']},
@@ -107,7 +107,7 @@ def validate_geography_content(fact):
         if not 3<=len(steps)<=6 or not _unique_ids(steps) or len(l['key_terms'])>8:return False
         if not valid_geography_diagram(l['diagram']):return False
         if any(len(l[k])>4 for k in ('human_connections','variations','misconceptions','limits')):return False
-        if not 1<=len(l['knowledge_checks'])<=3 or not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
+        if not 2<=len(l['takeaways'])<=5 or not 1<=len(l['related_topics'])<=6:return False
         photos=l['photos']
         if not 2<=len(photos)<=6 or not _unique_ids(photos) or len({p['section_id'] for p in photos})!=len(photos):return False
         for p in photos:
@@ -156,7 +156,7 @@ and source_ids. Never invent elevation, flow-rate, rainfall or other quantitativ
 Case study has title, resolving location_id, observation, explanation, what_it_shows and variability.
 Do not claim that one example proves a universal rule. Include up to four human connections, variations,
 misconceptions and limits each; empty arrays are valid. Avoid deterministic claims about peoples/cultures.
-Give 1-3 knowledge checks with answer and explanation, 2-5 takeaways and related topics.
+Give 2-5 takeaways and related topics.
 Factual blocks reference resolving source_ids. Prefer geographic institutions, geological surveys,
 research and authoritative maps. Do not invent sources, quotes or measurements. Sources appear only at
 the bottom. Root compatibility fields agree with geography_lesson; no forced impact_on_india or timeline.

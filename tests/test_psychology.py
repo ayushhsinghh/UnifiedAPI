@@ -54,7 +54,7 @@ class PsychologyContractTests(unittest.TestCase):
             lambda l: l['boundary_conditions'].update(populations=[]),
             lambda l: l['diagram']['edges'][0].update(relationship_type='causal'),
             lambda l: l['diagram']['edges'][0].update(to_id='missing'),
-            lambda l: l['knowledge_checks'][0].update(related_step_ids=['missing']),
+            lambda l: l['explanation_steps'][0].update(id=''),
             lambda l: l['explanation_steps'].pop(),
         ]
         for mutate in mutations:
